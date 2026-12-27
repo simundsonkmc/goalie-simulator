@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Goalie positioning simulator</title>
+<meta name="claude:search" content="An interactive ice hockey goaltender simulator. Drag the goalie and puck on an overhead rink and see the net from the puck's eye, with open net in red. Includes a free positioning lab, scored positioning drills (angles, breakaway, 2-on-1, cross-ice one-timer, behind the net) and live timed shots. White ice, blue and red rink look. Also called a goalie trainer or angle trainer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11161e);--ink:light-dark(#101820,#eef3f7);--soft:light-dark(#4a5661,#a9b6c2);--line:light-dark(#cfd8df,#33404e);--blue:light-dark(#0a3f9c,#8db8ff);--fill:light-dark(#0a3f9c,#2a62c9);--crease:light-dark(#d3eafa,#17304d);--red:#d0142c;--reach:#ffc82e;--redtext:light-dark(#b80f25,#ff8792);--field:light-dark(#fff,#1a222d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Saira Condensed","Arial Narrow",sans-serif;line-height:1.08;margin:0;font-weight:700}
+p{margin:0}
+.wrap{max-width:1240px;margin:auto;padding-inline:16px}
+header{background:#0a3f9c;color:#fff;border-bottom:9px solid #ffc82e}
+header .wrap{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:end;justify-content:space-between;padding-top:16px}
+h1{font-size:clamp(28px,4.4vw,42px);padding-bottom:12px}
+[role=tablist]{display:flex;gap:4px}
+header [role=tab]{background:none;color:#fff;border:0;border-radius:8px 8px 0 0;padding:0 16px;font-weight:600}
+header [aria-selected=true]{background:#ffc82e;color:#101820}
+button,select{font:inherit;color:inherit;min-height:44px;border:1.5px solid var(--line);background:var(--field);border-radius:8px;padding:0 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--blue)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #ffc82e;outline-offset:2px;box-shadow:0 0 0 2px #101820}
+button.go{background:var(--fill);border-color:var(--fill);color:#fff;font-weight:600;padding-inline:22px}
+[aria-pressed=true],.seg [aria-selected=true]{background:var(--fill);border-color:var(--fill);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;gap:0}.seg button{border-radius:0;margin-left:-1.5px;padding-inline:12px}.seg button:first-child{border-radius:8px 0 0 8px;margin-left:0}.seg button:last-child{border-radius:0 8px 8px 0}
+main{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:20px 24px;padding-block:18px 32px}
+.col{display:flex;flex-direction:column;gap:14px}
+canvas{display:block;width:100%}
+#rink{height:min(66vh,600px);min-height:430px;border-radius:14px;background:#f2f8fb;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.play #rink{touch-action:none}
+.eye{position:relative}
+#view{height:clamp(230px,30vw,350px);border-radius:14px;background:#0d1522;cursor:crosshair}
+#cap{position:absolute;left:12px;right:12px;top:10px;color:#fff;font-size:14px;line-height:1.35;pointer-events:none;text-shadow:0 1px 3px #000}
+#bar{display:flex;height:18px;border-radius:5px;overflow:hidden;background:var(--line)}
+#bar i{display:block;height:100%}
+.key{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:14px;line-height:1.3;color:var(--soft)}
+.key b{display:block;color:var(--ink);font:700 28px/1.1 "Saira Condensed","Arial Narrow",sans-serif}
+.key span{border-top:4px solid;padding-top:4px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--soft);flex:1 1 150px}
+label.f b{color:var(--ink);font-weight:600}
+input[type=range]{width:100%;height:32px;accent-color:var(--fill);margin:0}
+label.c{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--fill);margin:0;flex:none}
+.small{font-size:14px;color:var(--soft)}
+.head{display:flex;gap:14px;align-items:center}
+.score{font-size:52px;min-width:1.5em;text-align:center;color:var(--blue)}
+.head h2{font-size:24px}
+ul.g{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.g li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;border-top:1px solid var(--line);padding-top:8px;line-height:1.4}
+ul.g b{color:var(--blue)}ul.g .bad b{color:var(--redtext)}
+#dots{display:flex;gap:5px}#dots i{flex:1;height:8px;border-radius:4px;background:var(--line)}#dots .on{background:var(--reach)}#dots .done{background:var(--fill)}
+.panel{display:grid;gap:14px}
+[hidden]{display:none!important}
+.checks{background:var(--crease);padding-block:36px 44px}
+.checks h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;margin-top:24px}
+.pairs h3{font-size:24px;margin-bottom:4px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.duo canvas{height:150px;border-radius:10px;background:#0d1522}
+.duo figcaption{font-size:14px;margin-top:4px;line-height:1.35}.duo figure{margin:0}
+footer{padding-block:20px 32px}
+footer p{max-width:75ch}
+@media(max-width:640px){
+ main{display:flex;flex-direction:column;gap:12px}.col{display:contents}
+ .eye{order:1}#rink{order:2;height:345px;min-height:0}#act{order:3}#p-drills,#p-live{order:4}.col>.cov{order:5}#p-lab{order:6}#p-lab2{order:7}#ctl{order:8}
+ #view{height:200px}.pairs{grid-template-columns:1fr}
+ header [role=tab]{padding-inline:12px}
+}
+</style></head><body>
+<header><div class="wrap"><h1>Goalie positioning simulator</h1>
+<div role="tablist" aria-label="Mode" id="modes"><button role="tab" id="m-lab" data-m="lab">Position lab</button><button role="tab" id="m-drills" data-m="drills">Drills</button><button role="tab" id="m-live" data-m="live">Live shots</button></div></div></header>
+
+<main class="wrap">
+<div class="col">
+ <canvas id="rink" tabindex="0" role="img" aria-label="Overhead view of the rink. Drag the goalie, or use the arrow keys."></canvas>
+ <div id="act" class="row">
+  <div class="seg" id="stance" aria-label="Stance"><button data-s="set">Set stance</button><button data-s="fly">Butterfly</button><button data-s="post">Post seal</button></div>
+  <button id="zoom" aria-pressed="false">Zoom to crease</button>
+  <button id="undo">Undo</button>
+ </div>
+ <div id="p-lab2" class="panel">
+  <div><div class="small" style="margin-bottom:6px">Load a situation</div><div class="row" id="presets"></div></div>
+  <div class="row"><label class="c"><input type="checkbox" id="pass">Pass option</label><label class="c"><input type="checkbox" id="screen">Screen in front</label></div>
+ </div>
+ <div id="ctl" class="panel">
+  <div class="row"><label class="f">Shot speed <b id="spdv"></b><input type="range" id="spd" min="35" max="100" step="5"></label>
+  <label class="f">Your height <b id="hgtv"></b><input type="range" id="hgt" min="50" max="80" step="1"></label></div>
+  <div class="row"><label class="c"><input type="checkbox" id="auto">Square me to the puck automatically</label>
+  <label class="c"><input type="checkbox" id="right">I catch with my right hand</label></div>
+ </div>
+</div>
+<div class="col">
+ <div class="eye"><canvas id="view" role="img" aria-label="The net as the puck sees it, or the shooter as you see them"></canvas><div id="cap"></div></div>
+ <div class="cov panel">
+  <div class="seg" id="eye"><button data-e="puck">Puck’s eye</button><button data-e="goalie">Your eye</button></div>
+  <div id="covbox" class="panel"><div id="bar"><i id="b1" style="background:#2a62c9"></i><i id="b2" style="background:var(--reach)"></i><i id="b3" style="background:var(--red)"></i></div>
+  <div class="key"><span style="border-color:#2a62c9"><b id="k1"></b>of the net blocked</span><span style="border-color:var(--reach)"><b id="k2"></b>you can reach in time</span><span style="border-color:var(--red)"><b id="k3"></b>open</span></div></div>
+ </div>
+
+ <section class="panel" id="p-lab">
+  <div class="row"><button class="go" id="best">Show best spot</button><button id="shoot1">Take a shot</button><button id="shoot25">Take 25 shots</button></div>
+  <div aria-live="polite" id="labmsg" class="small"></div>
+  <div id="labgrade" class="panel"></div>
+ </section>
+
+ <section class="panel" id="p-drills" hidden>
+  <label class="f">Drill<select id="drill"></select></label>
+  <div id="dots"></div>
+  <div><h2 id="dt" style="font-size:24px"></h2><p id="dn"></p></div>
+  <div class="row"><button class="go" id="check">Check my position</button><button id="restart">Start over</button></div>
+  <div id="dgrade" class="panel" aria-live="polite"></div>
+ </section>
+
+ <section class="panel" id="p-live" hidden>
+  <div class="row"><label class="f">Play<select id="playsel"></select></label><label class="f">Pace<select id="pace"><option value="0.4">Learning, 40%</option><option value="0.65">Practice, 65%</option><option value="1">Game speed</option></select></label></div>
+  <div class="row"><button class="go" id="start">Start the play</button><button id="again" disabled>Same play again</button><button id="clear">Reset tally</button></div>
+  <div class="key"><span style="border-color:#2a62c9"><b id="t1"></b>saves</span><span style="border-color:var(--red)"><b id="t2"></b>goals</span><span style="border-color:var(--line)"><b id="t3"></b>average position</span></div>
+  <div id="lgrade" class="panel" aria-live="polite"><p>Drag anywhere on the rink, or hold the arrow keys, to move. Space starts a play, and drops you into the butterfly once it is running. The goalie’s hands and pads react for you, so your job is to arrive on the shot line early and be still at the release.</p></div>
+ </section>
+</div>
+</main>
+
+<section class="checks"><div class="wrap"><h2>Four things to get right, in this order</h2><p style="max-width:68ch">Every picture is the net from the puck. The first of each pair is the mistake, the second is the fix.</p><div class="pairs" id="pairs"></div></div></section>
+<footer class="wrap small"><p>Rink, crease and net are drawn to NHL dimensions (6 by 4 ft net, 6 ft crease radius). Best spots follow common coaching guidance, and reach assumes you read the release well and start moving about 0.1 seconds after it. Goalie coaches differ on depth and post play, so if yours teaches it another way, go with your coach.</p></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i),{sin,cos,atan2,hypot,abs,min,max,PI,round,random,sign,sqrt,acos}=Math;
+const cl=(v,a,b)=>min(b,max(a,v)),lerp=(a,b,t)=>a+(b-a)*t,ss=(a,b,v)=>{v=cl((v-a)/(b-a),0,1);return v*v*(3-2*v)};
+const deg=180/PI,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const wrapA=a=>atan2(sin(a),cos(a));
+const ftin=f=>{f=abs(f);return f<1.5?round(f*12)+' in.':f.toFixed(1)+' ft'};
+
+/* ---------- state ---------- */
+// Feet. x: along the goal line (goalie's left is negative), y: out from the goal line, z: up.
+const DEF={mode:'lab',eye:'puck',spd:75,hgt:70,auto:true,right:false,pace:'0.65',playsel:'mix',drill:0,best:{},sv:0,gl:0,ps:0,
+ lab:{P:{x:-20,y:26},G:{x:-1.2,y:2.8,a:-.68},st:'set',pass:null,screen:null}};
+let O=structuredClone(DEF);
+const KEY='goalie-sim-1';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(O))}catch{}};
+const load=d=>{if(d&&d.lab&&d.lab.P&&d.lab.G)O={...O,...d}};
+try{load(JSON.parse(localStorage.getItem(KEY)))}catch{}
+load(self.claude?.hot?.data);self.claude?.hot?.snapshot?.(()=>O);
+// S is what is on the rink now, in whichever mode
+const S={P:{x:0,y:30},G:{x:0,y:4,a:0},st:'set',moving:false,pass:null,screen:null,others:[],pose:null,shots:[],fly:null,lunge:null,ghost:null,help:true,zoom:false,V:null,VT:null,cov:null};
+let dirty=true;
+
+/* ---------- bodies: every part is a tapered capsule [r,f,z,rad, r,f,z,rad] ---------- */
+const POSE={
+ set:{thigh:[-.55,.1,2.5,.5,.55,.1,2.5,.5],torso:[0,.05,2.7,.8,0,.1,3.5,.9],shoulder:[-.75,.1,3.85,.38,.75,.1,3.85,.38],padL:[-.62,.35,2.5,.42,-1.12,.2,.44,.46],padR:[.62,.35,2.5,.42,1.12,.2,.44,.46],armL:[-.95,.2,3.75,.33,-1.45,.6,2.95,.3],armR:[.95,.2,3.75,.33,1.45,.6,2.95,.3],head:[0,.3,4.5,.4,0,.3,4.78,.38],paddle:[1.35,.9,2,.12,.5,1.2,.25,.15],blade:[.5,1.2,.17,.16,-.45,1.3,.17,.16],glove:[-1.72,.85,2.72,.46,-1.6,.85,3.02,.42],blocker:[1.6,.85,2.25,.34,1.64,.85,3.1,.34]},
+ fly:{thigh:[-.5,.1,1.15,.5,.5,.1,1.15,.5],torso:[0,.05,1.6,.85,0,.1,2.4,.9],shoulder:[-.75,.1,2.75,.38,.75,.1,2.75,.38],padL:[-.5,.4,.46,.44,-2.25,.15,.46,.46],padR:[.5,.4,.46,.44,2.25,.15,.46,.46],armL:[-.95,.2,2.6,.33,-1.42,.6,2,.3],armR:[.95,.2,2.6,.33,1.42,.6,2,.3],head:[0,.3,3.4,.4,0,.3,3.68,.38],paddle:[1.35,.9,1.1,.12,.5,1.2,.22,.15],blade:[.5,1.2,.17,.16,-.45,1.3,.17,.16],glove:[-1.75,.85,1.8,.46,-1.66,.85,2.1,.42],blocker:[1.62,.85,1.2,.34,1.64,.85,2.02,.34]},
+ move:{thigh:[-.6,.1,2.3,.5,.6,.1,2.3,.5],torso:[0,.05,2.6,.8,.1,.1,3.3,.88],shoulder:[-.7,.1,3.7,.38,.8,.1,3.6,.38],padL:[-.75,.35,2.3,.42,-1.75,.1,.44,.46],padR:[.75,.35,2.3,.42,1.3,.1,.44,.46],armL:[-.95,.2,3.6,.33,-1.1,.5,2.45,.3],armR:[.95,.2,3.5,.33,1.15,.5,2.4,.3],head:[0,.3,4.3,.4,0,.3,4.58,.38],paddle:[1.4,.8,1.9,.12,1,1.1,.3,.15],blade:[1,1.1,.2,.16,.1,1.2,.2,.16],glove:[-1.15,.7,2.1,.46,-1.1,.7,2.4,.42],blocker:[1.2,.7,1.7,.34,1.2,.7,2.5,.34]},
+ // post seal: o is replaced by the side away from the post
+ post:{thigh:[-.35,.1,1.25,.5,.45,.1,1.3,.5],torso:[-.1,.05,1.6,.85,-.1,.1,2.7,.9],shoulder:[-.75,.1,3.15,.4,.7,.1,3.1,.38],padL:[-.9,.3,.46,.46,1,.3,.46,.46],padR:[.6,.4,1.9,.42,1.25,.2,.46,.46],armL:[-.85,.2,3,.33,-1.05,.4,2.2,.3],armR:[.85,.2,2.95,.33,1.3,.6,2.2,.3],head:[-.1,.3,3.75,.4,-.1,.3,4.02,.38],paddle:[1.25,.9,1.6,.12,.7,1.2,.25,.15],blade:[.7,1.2,.17,.16,-.2,1.3,.17,.16],glove:[-1.05,.6,1.8,.46,-1.05,.6,2.1,.42],blocker:[1.5,.8,1.5,.34,1.5,.8,2.3,.34]}};
+const SKATER={legL:[-.45,-.2,2.6,.42,-.6,-.3,.35,.24],legR:[.45,.1,2.6,.42,.6,.5,.35,.24],torso:[0,0,2.9,.62,0,.3,4.3,.68],shoulder:[-.6,.3,4.5,.36,.6,.3,4.5,.36],armL:[-.75,.4,4.4,.3,-.1,1.4,3.4,.2],armR:[.75,.4,4.4,.3,.6,1.6,2.7,.2],stick:[-.1,1.3,3.5,.06,.75,2.9,.15,.06],blade:[.7,2.9,.12,.09,1.2,3.1,.12,.09],head:[0,.5,5.25,.36,0,.5,5.5,.36]};
+const REACH={glove:[9,1.1],blocker:[8,.9],padL:[9,.8],padR:[9,.8],blade:[8,.4],shoulder:[3,.35],torso:[3,.3],thigh:[3,.3],armL:[4,.4],armR:[4,.4]};
+const NAME={glove:'glove',blocker:'blocker',padL:'pad',padR:'pad',blade:'stick',paddle:'stick',shoulder:'shoulder',torso:'chest',thigh:'body',armL:'arm',armR:'arm',head:'mask'};
+const poseOf=(st,moving)=>POSE[st==='fly'?'fly':st==='post'?'post':moving?'move':'set'];
+const flip=a=>[-a[0],a[1],a[2],a[3],-a[4],a[5],a[6],a[7]];
+function shape(st,moving,side){ // final local pose with hand and post side applied
+ const p=poseOf(st,moving),o={};
+ for(const k in p)o[k]=p[k].slice();
+ if(st==='post'&&side>0){ // on the right post the flat pad mirrors; gloves stay on their own hand
+  o.thigh=flip(p.thigh);o.torso=flip(p.torso);o.shoulder=flip(p.shoulder);o.head=flip(p.head);o.padR=flip(p.padL);o.padL=flip(p.padR);
+  o.glove=flip(p.blocker);o.glove[3]=.46;o.glove[7]=.42;o.blocker=flip(p.glove);o.blocker[3]=o.blocker[7]=.34;o.armL=flip(p.armR);o.armR=flip(p.armL);o.paddle=[1,.9,1.5,.12,.3,1.2,.25,.15];o.blade=[.3,1.2,.17,.16,-.65,1.3,.17,.16]}
+ if(O.right){const q=side?shape2(st,moving,side):o;for(const k in q)o[k]=flip(q[k]);const t=o.padL;o.padL=o.padR;o.padR=t;const u=o.armL;o.armL=o.armR;o.armR=u}
+ return o}
+function shape2(st,moving,side){const r=O.right;O.right=false;const o=shape(st,moving,st==='post'?-side:side);O.right=r;return o}
+function world(pose,G,k){const s=sin(G.a),c=cos(G.a),o={};
+ for(const n in pose){const a=pose[n],q=[];for(let i=0;i<8;i+=4){const r=a[i]*k,f=a[i+1]*k;q.push({x:G.x+c*r+s*f,y:G.y-s*r+c*f,z:a[i+2]*k,R:a[i+3]*k})}o[n]=q}
+ return o}
+const K=()=>O.hgt/72;
+const sideOf=()=>S.G.x>0?1:-1;
+
+/* ---------- where to be ---------- */
+function ideal(P,o={}){
+ const off=atan2(abs(P.x),max(P.y,-.001))*deg;
+ if(P.y<.4||off>76){const s=(P.x||-1)>0?1:-1;const a=P.y<.4?s*50/deg:cl(atan2(P.x-s*2.45,P.y-.5),-80/deg,80/deg);
+  return{x:s*2.45,y:.55,a,u:{x:0,y:1},post:true,D:.55}}
+ const v=x=>{const d=hypot(x-P.x,P.y);return{x:(x-P.x)/d,y:-P.y/d}},l=v(-3),r=v(3);
+ let dx=l.x+r.x,dy=l.y+r.y,m=hypot(dx,dy);dx/=m;dy/=m;
+ const x0=P.x+dx*(P.y/-dy),dist=hypot(P.x,P.y);
+ let D=dist<30?lerp(3,5.6,cl((dist-8)/15,0,1)):lerp(5.6,6.3,cl((dist-30)/20,0,1));
+ D=min(D,dist*.42);if(o.pass)D-=1;D*=1-.4*ss(50,80,off);D=max(D,1.4);if(o.D)D=o.D;
+ return{x:x0-dx*D,y:max(.55,-dy*D),a:atan2(-dx,-dy),u:{x:-dx,y:-dy},x0,D,post:false}}
+
+function grade(G,P,o={}){
+ const I=ideal(P,o),ex=G.x-I.x,ey=G.y-I.y,lat=ex*I.u.y-ey*I.u.x,dep=ex*I.u.x+ey*I.u.y,sq=wrapA(G.a-I.a)*deg;
+ const A=cl(100-max(0,abs(lat)-(o.live?.4:.2))*75,0,100),D=cl(100-max(0,abs(dep)-.6)*35,0,100),Q=O.auto||o.live?100:cl(100-max(0,abs(sq)-8)*2.5,0,100);
+ const want=I.post?'post':o.s||'set',close=hypot(P.x,P.y)<13,okS=o.st===want||(close&&!I.post&&o.st!=='post')||(o.live&&I.post);
+ let T=(O.auto||o.live)?A*.62+D*.38:A*.5+D*.3+Q*.2;if(!okS)T*=.8;if(o.moving)T*=.8;
+ const gl=O.right?'blocker':'glove',bl=O.right?'glove':'blocker'; // on the goalie's left, right
+ const L=[];
+ if(I.post){
+  L.push(['Angle',A>=85,A>=85?'You are tight to the post, with nothing between it and your body.':`You are ${ftin(lat)} ${ex*sign(I.x)>0?'outside':'inside'} the post spot. A gap at the post is where bad-angle goals come from.`]);
+  L.push(['Depth',D>=85,D>=85?'Right on the goal line, where a wraparound or jam play goes.':`You are ${ftin(dep)} too far out. Get back to the goal line and seal it.`]);
+ }else{
+  L.push(['Angle',A>=85,A>=85?'Your chest is on the line from the puck to the middle of the net.':`You are ${ftin(lat)} too far to your ${lat>0?bl:gl} side, so the ${lat>0?gl:bl} side is open. Move ${lat>0?'left':'right'}.`]);
+  const pl=I.D>7?'well outside the crease':I.D>5?'around the top of the crease':I.D>3.2?'in the middle of the crease':'deep, close to the goal line';
+  L.push(['Depth',D>=85,D>=85?`Good. You want to be ${pl} here.`:dep>0?`You are ${ftin(dep)} too far out. Aim for ${pl}${o.pass?', because the pass is a longer push from out here':', so you can still recover to the posts'}.`:`You are ${ftin(dep)} too deep. Aim for ${pl} to take away more net.`])}
+ if(!O.auto&&!o.live)L.push(['Square',Q>=85,Q>=85?'Hips and shoulders face the puck.':`You are turned ${round(abs(sq))}° to your ${sq>0?'right':'left'} of the puck. Point your chest at it.`]);
+ if(o.moving)L.push(['Set',false,'You were still moving at the release. That opens the five-hole and slows your hands. Leave earlier, then stop.']);
+ else if(o.live)L.push(['Set',true,'Your feet were still at the release.']);
+ if(!okS)L.push(['Stance',false,want==='post'?'From this angle, use the post seal.':want==='fly'?'The puck is loose in tight. Be down, with your pads sealing the ice.':o.st==='fly'?'You dropped too early. Stay up until you read the shot, or the top of the net opens.':'Come off the post and into your set stance.']);
+ return{T:round(T),A,D,Q,L,I,lat,dep}}
+
+/* ---------- geometry of the shot ---------- */
+const cam=(x,y,z,yaw,f=1,cx=0,cy=0)=>({x,y,z,s:sin(yaw),c:cos(yaw),f,cx,cy});
+const tc=(C,x,y,z)=>{const a=x-C.x,b=y-C.y;return[a*C.c-b*C.s,a*C.s+b*C.c,z-C.z]};
+const puckCam=P=>cam(P.x,P.y,.12,atan2(-P.x,-P.y));
+function flat(C,W){const o=[];for(const n in W){const q=W[n].map(e=>{const t=tc(C,e.x,e.y,e.z);return t[1]<.25?null:{u:t[0]/t[1],v:t[2]/t[1],r:e.R/t[1],d:t[1]}});if(q[0]&&q[1])o.push({n,a:q[0],b:q[1]})}return o}
+function test(F,u,v,nd,tz,o){ // one line from the puck to a point on the net
+ let hit=null,rch=null;
+ for(const p of F){const{a,b}=p,ex=b.u-a.u,ey=b.v-a.v,t=cl(((u-a.u)*ex+(v-a.v)*ey)/(ex*ex+ey*ey||1e-9),0,1),d=lerp(a.d,b.d,t),qx=a.u+ex*t,qy=a.v+ey*t,g=(hypot(u-qx,v-qy)-lerp(a.r,b.r,t))*d;
+  if(d>nd+.8)continue;
+  if(g<.09){if(!hit||d<hit.d)hit={n:p.n,d,g:0}}
+  else{const R=REACH[p.n];if(!R)continue;const z=.12+(tz-.12)*d/nd;if((p.n[0]==='p'&&z>1.5)||(p.n==='blade'&&z>.6))continue;
+   const m=min(R[1],R[0]*max(0,d/o.fps-o.react))*o.slow-g;if(m>=0&&(!rch||m>rch.m))rch={n:p.n,d,g,m,du:u-qx,dv:v-qy}}}
+ return hit?{k:2,...hit}:rch?{k:1,...rch}:{k:0}}
+const NX=60,NZ=40;
+function shotOpts(P,G,scr,moving,spd=O.spd){let blind=false;if(scr){const dx=G.x-P.x,dy=G.y-P.y,t=cl(((scr.x-P.x)*dx+(scr.y-P.y)*dy)/(dx*dx+dy*dy),0,1);blind=hypot(P.x+dx*t-scr.x,P.y+dy*t-scr.y)<.95}
+ return{fps:spd*1.467,react:.11+(blind?.1:0),slow:moving?.3:1,blind}}
+function coverage(P,W,o){if(P.y<.4)return null;
+ const C=puckCam(P),F=flat(C,W),map=new Uint8Array(NX*NZ),n=[0,0,0],cols=[],zone={};
+ for(let i=0;i<NX;i++){const x=-3+6*(i+.5)/NX,t=tc(C,x,0,0),u=t[0]/t[1];let op=0;
+  for(let j=0;j<NZ;j++){const z=4*(j+.5)/NZ,k=test(F,u,(z-C.z)/t[1],t[1],z,o).k;map[j*NX+i]=k;n[k]++;if(k<2)op++;if(k===0){const s=abs(x)<.9?'c':x<0?'l':'r',q=s+(z<1.7?'0':'1');zone[q]=(zone[q]||0)+1}}
+  cols.push(op/NZ)}
+ const N=NX*NZ,g=O.right?['blocker','glove']:['glove','blocker'],nm={c0:'the five-hole',c1:'over your shoulders',l0:'low '+g[0]+' side',r0:'low '+g[1]+' side',l1:'high '+g[0]+' side',r1:'high '+g[1]+' side'};
+ const z=Object.entries(zone).sort((a,b)=>b[1]-a[1])[0],b=round(100*n[2]/N),r=round(100*n[1]/N);
+ return{b,r,o:100-b-r,map,cols,gap:z&&z[1]/N>.01?nm[z[0]]:null,at:q=>nm[q],nm}}
+function resolve(P,W,T,o){const C=puckCam(P),F=flat(C,W),t=tc(C,T.x,0,T.z);const r=test(F,t[0]/t[1],t[2]/t[1],t[1],T.z,o);r.nd=t[1];
+ if(r.k===1){const a=r.du*r.d,b=r.dv*r.d;r.v={x:C.c*a,y:-C.s*a,z:b}}return r}
+function aim(cov,sharp=.6){const op=[];for(let i=0;i<cov.map.length;i++)if(cov.map[i]===0)op.push(i);
+ if(op.length&&random()<sharp){const i=op[random()*op.length|0],g=()=>(random()+random()-1)*.35;return{x:cl(-3+6*(i%NX+.5)/NX+g(),-2.88,2.88),z:cl(4*((i/NX|0)+.5)/NZ+g(),.12,3.88)}}
+ return{x:(random()*2-1)*2.85,z:.12+random()*3.7}}
+const where=T=>{const g=O.right?['blocker','glove']:['glove','blocker'];return abs(T.x)<.9?(T.z<1.7?'the five-hole':'over the shoulder'):(T.z<1.7?'low ':'high ')+(T.x<0?g[0]:g[1])+' side'};
+
+/* ---------- drawing ---------- */
+const BL=[];{const arc=(cx,cy,a,b)=>{for(let i=0;i<=10;i++){const t=lerp(a,b,i/10);BL.push([cx+28*cos(t),cy+28*sin(t)])}};BL.push([42.5,130]);arc(14.5,17,0,-PI/2);arc(-14.5,17,-PI/2,-PI);BL.push([-42.5,130])}
+const ringPts=(x,y,r,n=80)=>Array.from({length:n+1},(_,i)=>[x+r*cos(i/n*2*PI),y+r*sin(i/n*2*PI)]);
+const crease=[[-4,0]];for(let i=0;i<=16;i++){const a=lerp(PI-acos(4/6),acos(4/6),i/16);crease.push([6*cos(a),6*sin(a)])}crease.push([4,0]);
+const RED='#d0142c',BLUE='#1450b4';
+const LINES=[[[[-42.5,64.5],[42.5,64.5]],BLUE,1],[[[-42.5,89.5],[42.5,89.5]],RED,1],[ringPts(-22,20,15),RED,.17],[ringPts(22,20,15),RED,.17],[[[-36.7,0],[36.7,0]],RED,.17],[[[-11,0],[-14,-11]],RED,.17],[[[11,0],[14,-11]],RED,.17],[crease,RED,.17]];
+for(const s of[-1,1]){for(const a of[-1,1])for(const h of[-1.5,1.5])LINES.push([[[s*22+a*15,20+h],[s*22+a*17,20+h]],RED,.17]);}
+const SPOTS=[[-22,20],[22,20],[-22,69],[22,69]];
+function tcap(c,x1,y1,r1,x2,y2,r2){const d=hypot(x2-x1,y2-y1);c.beginPath();if(d<=abs(r1-r2)+1e-6){r1>r2?c.arc(x1,y1,r1,0,7):c.arc(x2,y2,r2,0,7);return}
+ const a=atan2(y2-y1,x2-x1),b=acos((r1-r2)/d);c.arc(x1,y1,r1,a+b,a-b+2*PI);c.arc(x2,y2,r2,a-b,a+b);c.closePath()}
+const GCOL={thigh:'#12305f',torso:'#1f58bd',shoulder:'#2a68d6',padL:'#f6f8fa',padR:'#f6f8fa',armL:'#1f58bd',armR:'#1f58bd',head:'#f6f8fa',paddle:'#e3c48d',blade:'#e3c48d',glove:'#f6f8fa',blocker:'#f6f8fa'};
+const SCOL={legL:'#1b1f26',legR:'#1b1f26',torso:'#a51126',shoulder:'#c21a31',armL:'#a51126',armR:'#a51126',stick:'#2b2f36',blade:'#14171c',head:'#f3f5f7'};
+function part(c,n,p,col,top){const{x1,y1,r1,x2,y2,r2}=p;
+ tcap(c,x1,y1,r1,x2,y2,r2);c.fillStyle=col[n];c.fill();
+ const big=max(r1,r2);if(big>4){c.save();c.clip();const o=big*.42;c.fillStyle='rgba(8,20,45,.17)';c.beginPath();c.rect(-1e4,-1e4,2e4,2e4);const d=hypot(x2-x1,y2-y1);
+   if(d>abs(r1-r2)){const a=atan2(y2-y1,x2-x1),b=acos(cl((r1-r2)/d,-1,1)),X1=x1-o,Y1=y1-o*.6,X2=x2-o,Y2=y2-o*.6;c.moveTo(X1+r1*cos(a+b),Y1+r1*sin(a+b));c.arc(X1,Y1,r1,a+b,a-b+2*PI);c.arc(X2,Y2,r2,a-b,a+b);c.closePath();c.fill('evenodd')}
+   const at=t=>[lerp(x1,x2,t),lerp(y1,y2,t)],a=atan2(y2-y1,x2-x1)+PI/2,bar=(t,w,k,s=1.1)=>{const[q,e]=at(t);c.strokeStyle=k;c.lineWidth=w;c.beginPath();c.moveTo(q-cos(a)*big*s,e-sin(a)*big*s);c.lineTo(q+cos(a)*big*s,e+sin(a)*big*s);c.stroke()};
+   if(col===GCOL&&n.startsWith('pad')&&d>big){bar(.12,big*.3,'#1f58bd');bar(.5,big*.12,'#1f58bd');bar(.68,big*.12,'#1f58bd')}
+   if(n==='blocker'){bar(.2,big*.25,'#1f58bd');bar(.8,big*.25,'#1f58bd')}
+   if(n==='glove'){c.fillStyle='#1f58bd';c.beginPath();c.arc(x1+big*.1,y1,big*.55,0,7);c.fill();c.strokeStyle='#f6f8fa';c.lineWidth=max(1,big*.07);for(let i=-1;i<2;i++){c.beginPath();c.moveTo(x1+i*big*.3,y1-big*.5);c.lineTo(x1+i*big*.3,y1+big*.5);c.stroke()}}
+   if(col===GCOL&&n==='head'&&!top){c.fillStyle='#16233a';c.beginPath();c.ellipse(x1,y1+big*.05,big*.62,big*.72,0,0,7);c.fill();c.strokeStyle='#cfd8df';c.lineWidth=max(1,big*.07);for(let i=-1;i<2;i++){c.beginPath();c.moveTo(x1+i*big*.32,y1-big*.7);c.lineTo(x1+i*big*.32,y1+big*.8);c.stroke();c.beginPath();c.moveTo(x1-big*.6,y1+big*(.08+i*.35));c.lineTo(x1+big*.6,y1+big*(.08+i*.35));c.stroke()}}
+   c.restore()}
+ tcap(c,x1,y1,r1,x2,y2,r2);c.strokeStyle='rgba(8,18,38,.75)';c.lineWidth=big>12?1.5:1;c.stroke()}
+function clipN(q){const o=[];for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length],A=a[1]>=.15,B=b[1]>=.15;if(A)o.push(a);if(A!==B){const t=(.15-a[1])/(b[1]-a[1]);o.push([lerp(a[0],b[0],t),.15,lerp(a[2],b[2],t)])}}return o}
+function poly3(c,C,pts,fill){const q=clipN(pts.map(p=>tc(C,...p)));if(q.length<3)return;c.beginPath();q.forEach((p,i)=>c[i?'lineTo':'moveTo'](C.cx+C.f*p[0]/p[1],C.cy-C.f*p[2]/p[1]));c.closePath();c.fillStyle=fill;c.fill()}
+function strip3(c,C,pts,w,fill){for(let i=0;i<pts.length-1;i++){const[a,b]=pts[i],[d,e]=pts[i+1],l=hypot(d-a,e-b)||1,nx=-(e-b)/l*w/2,ny=(d-a)/l*w/2;poly3(c,C,[[a+nx,b+ny,0],[d+nx,e+ny,0],[d-nx,e-ny,0],[a-nx,b-ny,0]],fill)}}
+function line3(c,C,a,b,w,col){let p=tc(C,...a),q=tc(C,...b);if(p[1]<.15&&q[1]<.15)return;if(p[1]<.15||q[1]<.15){const t=(.15-p[1])/(q[1]-p[1]),m=[lerp(p[0],q[0],t),.15,lerp(p[2],q[2],t)];p[1]<.15?p=m:q=m}
+ c.strokeStyle=col;c.lineWidth=min(C.cap||99,max(.6,w*C.f/((p[1]+q[1])/2)));c.lineCap='round';c.beginPath();c.moveTo(C.cx+C.f*p[0]/p[1],C.cy-C.f*p[2]/p[1]);c.lineTo(C.cx+C.f*q[0]/q[1],C.cy-C.f*q[2]/q[1]);c.stroke()}
+const crowd=[];{let r=7;const rnd=()=>(r=r*16807%2147483647)/2147483647;for(let i=0;i<620;i++){const s=rnd()*(BL.length-1)|0,t=rnd();crowd.push([lerp(BL[s][0],BL[s+1][0],t),lerp(BL[s][1],BL[s+1][1],t),10+rnd()*32,['#31496f','#5b6f90','#7a3341','#8a93a3','#3b5f96'][rnd()*5|0]])}}
+function arena(c,C,w,h){c.fillStyle='#0d1522';c.fillRect(0,0,w,h);const g=c.createLinearGradient(0,C.cy,0,h);g.addColorStop(0,'#cfe0ea');g.addColorStop(1,'#f7fbfd');c.fillStyle=g;c.fillRect(0,C.cy,w,h-C.cy);
+ poly3(c,C,crease.map(p=>[...p,0]),'#8fcbee');
+ for(const[p,k,wd]of LINES)strip3(c,C,p,wd,k);for(const s of SPOTS)poly3(c,C,ringPts(...s,1,18).map(p=>[...p,0]),RED);
+ for(let i=0;i<BL.length;i++){const a=BL[i],b=BL[(i+1)%BL.length],q=(z0,z1,k)=>poly3(c,C,[[...a,z0],[...b,z0],[...b,z1],[...a,z1]],k);q(3.4,70,'#121d2f');q(0,3.5,'#edf2f5');q(0,.7,'#ffc82e');q(3.35,3.6,'#1450b4');q(3.6,8.5,'rgba(150,190,220,.13)')}
+ for(const[x,y,z,k]of crowd){const t=tc(C,x,y,z);if(t[1]<4)continue;const s=min(4,C.f*.45/t[1]);c.fillStyle=k;c.beginPath();c.arc(C.cx+C.f*t[0]/t[1],C.cy-C.f*t[2]/t[1],s,0,7);c.fill()}}
+function net3(c,C,cov){
+ const m='rgba(70,90,110,.55)';for(let x=-2.8;x<=2.81;x+=.4){line3(c,C,[x,-3.2,0],[x,-1.8,3.9],.03,m);line3(c,C,[x,-1.8,3.9],[x,0,4],.03,m)}
+ for(let z=0;z<4;z+=.4){const y=lerp(-3.2,-1.8,z/4);line3(c,C,[-2.9,y,z],[2.9,y,z],.03,m);for(const s of[-3,3])line3(c,C,[s*.97,y,z],[s,0,z],.03,m)}
+ if(cov){const cell=(i,j,w,h,k)=>{const x0=-3+6*i/NX,x1=-3+6*(i+w)/NX,z0=4*j/NZ,z1=4*(j+h)/NZ;poly3(c,C,[[x0,0,z0],[x1,0,z0],[x1,0,z1],[x0,0,z1]],k)};
+  c.save();c.globalAlpha=.9;cell(0,0,NX,NZ,'#ffc82e');const M=cov.map,op=(i,j)=>i>=0&&j>=0&&i<NX&&j<NZ&&M[j*NX+i]===0;
+  for(let j=0;j<NZ;j++){let s=-1;for(let i=0;i<=NX;i++){const on=i<NX&&(op(i,j)||(M[j*NX+i]===2&&(op(i-1,j)||op(i+1,j)||op(i,j-1)||op(i,j+1))));if(on&&s<0)s=i;if(!on&&s>=0){cell(s,j,i-s+(i<NX?.06:0),j<NZ-1?1.08:1,RED);s=-1}}}c.restore();
+  for(let x=-2.6;x<2.9;x+=.4)line3(c,C,[x,0,0],[x,0,4],.02,'rgba(255,255,255,.3)');for(let z=.4;z<4;z+=.4)line3(c,C,[-3,0,z],[3,0,z],.02,'rgba(255,255,255,.3)')}
+ for(const[a,b]of[[[-3.1,0,0],[-3.1,0,4.1]],[[3.1,0,0],[3.1,0,4.1]],[[-3.1,0,4.1],[3.1,0,4.1]]]){line3(c,C,a,b,.24,'#8d0c1f');line3(c,C,a,b,.15,'#e02a42')}}
+function body3(c,C,W,col,al=1){const o=[];for(const n in W){const q=W[n].map(e=>{const t=tc(C,e.x,e.y,e.z);return t[1]<.35?null:{x:C.cx+C.f*t[0]/t[1],y:C.cy-C.f*t[2]/t[1],r:C.f*e.R/t[1],d:t[1]}});if(q[0]&&q[1])o.push({n,d:(q[0].d+q[1].d)/2,p:{x1:q[0].x,y1:q[0].y,r1:q[0].r,x2:q[1].x,y2:q[1].y,r2:q[1].r}})}
+ o.sort((a,b)=>b.d-a.d);c.save();c.globalAlpha=al;for(const q of o)part(c,q.n,q.p,col);c.restore()}
+function puck3(c,C,p,mn=2.5){const t=tc(C,p.x,p.y,p.z);if(t[1]<.3)return;const x=C.cx+C.f*t[0]/t[1],y=C.cy-C.f*t[2]/t[1],r=max(mn,.13*C.f/t[1]);c.fillStyle='#0b0d11';c.strokeStyle='#fff';c.lineWidth=1.2;c.beginPath();c.ellipse(x,y,r,r*.55,0,0,7);c.fill();c.stroke()}
+function skater(P,face){let a=face;if(a===undefined)a=P.y<1.5?(P.x>0?-PI/2:PI/2):atan2(-P.x,-P.y);const s=sin(a),k=cos(a),r=.95,f=3.05;return{x:P.x-k*r-s*f,y:P.y+s*r-k*f,a}}
+function drawPuckEye(c,w,h,o){const{P,W,cov}=o,yaw=atan2(-P.x,-P.y),C=cam(P.x,P.y,.12,yaw);
+ let lo=1e9,hi=-1e9,tp=0,bt=0;const add=(x,y,z,R=0)=>{const t=tc(C,x,y,z);if(t[1]<.4)return;lo=min(lo,(t[0]-R)/t[1]);hi=max(hi,(t[0]+R)/t[1]);tp=max(tp,(t[2]+R)/t[1]);bt=min(bt,-.12/t[1])};
+ for(const x of[-3.2,3.2]){add(x,0,0);add(x,0,4.2)}for(const n of['head','glove','blocker','padL','padR'])for(const e of W[n])add(e.x,e.y,e.z,e.R);
+ const f=min(w*.88/(hi-lo),h*(o.mini?.84:.74)/(tp-bt));C.f=f;C.cx=w/2-f*(hi+lo)/2;C.cy=h*.93+f*bt;
+ arena(c,C,w,h);const behind=P.y<0;if(behind)body3(c,C,W,GCOL);net3(c,C,cov);if(o.fly&&o.flyBack)puck3(c,C,o.fly);if(!behind)body3(c,C,W,GCOL);
+ if(o.screen)body3(c,C,world(SKATER,{...o.screen,a:atan2(P.x-o.screen.x,P.y-o.screen.y)},1),SCOL,.4);
+ for(const s of o.shots||[]){const t=tc(C,s.x,0,s.z),x=C.cx+f*t[0]/t[1],y=C.cy-f*t[2]/t[1],r=max(4,.125*f/t[1]);c.beginPath();c.arc(x,y,r,0,7);if(s.goal){c.fillStyle='#0b0d11';c.fill();c.strokeStyle='#fff'}else{c.fillStyle='rgba(255,255,255,.85)';c.fill();c.strokeStyle='#0a3f9c'}c.lineWidth=2;c.stroke()}
+ if(o.fly&&!o.flyBack)puck3(c,C,o.fly);return C}
+function drawGoalieEye(c,w,h){const G=S.G,P=S.P,e=S.pose.head,z=(e[2]+.15)*K(),yaw=P.y<.4?atan2(P.x-G.x,P.y-G.y):G.a,C=cam(G.x+sin(G.a)*.4,G.y+cos(G.a)*.4,z,yaw,w*.8,w/2,h*.36);
+ C.cap=9;arena(c,C,w,h);if(P.y<.4)net3(c,C,null);
+ const men=S.others.map(p=>({...skater(p)}));if(!S.hideShooter)men.push(skater(S.P));if(S.pass)men.push(skater(S.pass));if(S.screen)men.push({...S.screen,a:atan2(P.x-S.screen.x,P.y-S.screen.y)});
+ men.sort((a,b)=>hypot(b.x-C.x,b.y-C.y)-hypot(a.x-C.x,a.y-C.y));const pd=S.fly||{...P,z:.08};let done=false;
+ for(const m of men){if(!done&&hypot(m.x-C.x,m.y-C.y)<hypot(pd.x-C.x,pd.y-C.y)){puck3(c,C,pd,3.5);done=true}body3(c,C,world(SKATER,m,1),SCOL)}
+ if(!done)puck3(c,C,pd,3.5)}
+
+/* overhead */
+const setup=cv=>{const d=min(devicePixelRatio||1,2),w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==round(w*d)||cv.height!==round(h*d)){cv.width=round(w*d);cv.height=round(h*d)}const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);return[c,w,h]};
+function fit(pts){const w=$('rink').clientWidth,h=$('rink').clientHeight;if(S.zoom)pts=[[-8,-4],[8,13]];
+ let x0=-8,x1=8,y0=-5,y1=18;for(const p of pts){x0=min(x0,p[0]-6);x1=max(x1,p[0]+6);y0=min(y0,p[1]-3);y1=max(y1,p[1]+6)}if(S.zoom){x0=-8.5;x1=8.5;y0=-4;y1=13.5}
+ const s=min(w/(x1-x0),h/(y1-y0));let cx=(x0+x1)/2;const hw=w/s/2;if(hw<42.5)cx=cl(cx,-43+hw,43-hw);else cx=0;return{s,cx,cy:(y0+y1)/2}}
+const pts=()=>[S.P,S.G,S.pass,S.screen,...S.others].filter(Boolean).map(p=>[p.x,p.y]);
+const refit=(p=pts(),now)=>{S.VT=fit(p);if(now||calm||!S.V)S.V={...S.VT};dirty=true};
+const X=x=>$('rink').clientWidth/2+(x-S.V.cx)*S.V.s,Y=y=>$('rink').clientHeight/2-(y-S.V.cy)*S.V.s;
+const inv=(px,py)=>({x:(px-$('rink').clientWidth/2)/S.V.s+S.V.cx,y:-(py-$('rink').clientHeight/2)/S.V.s+S.V.cy});
+function top(c,W,col,k=1,o){const s=S.V.s,L=[];for(const n in W){const[a,b]=W[n],m=e=>o?{x:o.x+(e.x-o.x)*k,y:o.y+(e.y-o.y)*k}:e,A=m(a),B=m(b);L.push({n,z:max(a.z,b.z),p:{x1:X(A.x),y1:Y(A.y),r1:max(1.2,a.R*s*k),x2:X(B.x),y2:Y(B.y),r2:max(1.2,b.R*s*k)}})}L.sort((a,b)=>a.z-b.z);for(const q of L)part(c,q.n,q.p,col,true)}
+const tag=(c,t,x,y,al='center')=>{c.font='600 14px Saira,system-ui,sans-serif';c.textAlign=al;c.lineWidth=4;c.strokeStyle='#f6fbfd';c.strokeText(t,x,y);c.fillStyle='#101820';c.fillText(t,x,y)};
+function drawRink(W){const[c,w,h]=setup($('rink'));if(!w)return;const s=S.V.s,pth=(p,z)=>{c.beginPath();p.forEach((q,i)=>c[i?'lineTo':'moveTo'](X(q[0]),Y(q[1])));if(z)c.closePath()};
+ c.fillStyle='#22324a';c.fillRect(0,0,w,h);pth(BL,1);c.fillStyle='#f6fbfd';c.fill();c.lineWidth=max(5,s*.8);c.strokeStyle='#ffc82e';c.stroke();
+ c.save();pth(BL,1);c.clip();pth(crease,1);c.fillStyle='#a9d8f3';c.fill();
+ for(const[p,k,wd]of LINES){pth(p);c.strokeStyle=k;c.lineWidth=max(1.4,wd*s);c.stroke()}
+ for(const p of SPOTS){c.beginPath();c.arc(X(p[0]),Y(p[1]),s,0,7);c.fillStyle=RED;c.fill()}c.restore();
+ const P=S.P,cov=S.cov;
+ if(S.help&&cov){pth([[P.x,P.y],[-3,0],[3,0]],1);c.fillStyle='rgba(20,80,180,.10)';c.fill();
+  for(let i=0;i<NX;i++){const o=cov.cols[i];if(o<.04)continue;pth([[P.x,P.y],[-3+6*i/NX,0],[-3+6*(i+1)/NX,0]],1);c.fillStyle=`rgba(208,20,44,${min(.85,o*.95)})`;c.fill()}
+  const I=ideal(P);if(!I.post){pth([[P.x,P.y],[I.x0,0]]);c.setLineDash([7,6]);c.strokeStyle='#0a3f9c';c.lineWidth=2;c.stroke();c.setLineDash([])}}
+ if(S.pass){pth([[P.x,P.y],[S.pass.x,S.pass.y]]);c.setLineDash([3,7]);c.strokeStyle='#101820';c.lineWidth=2;c.stroke();c.setLineDash([])}
+ // net
+ pth([[-3.1,0],[-2.8,-3.2],[2.8,-3.2],[3.1,0]],1);c.fillStyle='rgba(255,255,255,.85)';c.fill();c.strokeStyle='#8fa0ae';c.lineWidth=1;for(let i=-2.4;i<3;i+=.6){c.beginPath();c.moveTo(X(i),Y(0));c.lineTo(X(i*.92),Y(-3.2));c.stroke()}for(let j=.6;j<3;j+=.6){c.beginPath();c.moveTo(X(-3),Y(-j));c.lineTo(X(3),Y(-j));c.stroke()}
+ pth([[-3.1,0],[-2.8,-3.2],[2.8,-3.2],[3.1,0]]);c.strokeStyle='#c01a30';c.lineWidth=max(2,s*.16);c.stroke();
+ for(const x of[-3.08,3.08]){c.beginPath();c.arc(X(x),Y(0),max(2.5,.14*s),0,7);c.fillStyle='#c01a30';c.fill()}
+ if(S.ghost){const I=S.ghost,g=world(shape(I.post?'post':I.s||'set',false,I.x>0?1:-1),I,K());c.save();c.globalAlpha=.45;top(c,g,GCOL);c.restore();c.beginPath();c.arc(X(I.x),Y(I.y),max(16,2.4*s),0,7);c.strokeStyle='#0a3f9c';c.lineWidth=2.5;c.setLineDash([6,5]);c.stroke();c.setLineDash([])}
+ const kk=cl(11/s,1,1.7);for(const p of[...S.others,...(S.hideShooter?[]:[P]),S.pass].filter(Boolean)){const b=skater(p);top(c,world(SKATER,b,1),SCOL,kk,p)}
+ if(S.screen){const a=atan2(P.x-S.screen.x,P.y-S.screen.y);top(c,world(SKATER,{...S.screen,a},1),SCOL,kk,S.screen)}
+ top(c,W,GCOL);
+ if(!O.auto&&O.mode!=='live'){const H=handle();c.beginPath();c.moveTo(X(S.G.x),Y(S.G.y));c.lineTo(H.px,H.py);c.strokeStyle='#0a3f9c';c.lineWidth=3;c.stroke();c.beginPath();c.arc(H.px,H.py,10,0,7);c.fillStyle='#ffc82e';c.fill();c.stroke()}
+ const q=S.fly||P,r=max(4.5,.13*s);c.beginPath();c.arc(X(q.x),Y(q.y),r,0,7);c.fillStyle='#0b0d11';c.fill();c.lineWidth=2;c.strokeStyle='#fff';c.stroke();
+ if(O.mode==='lab'){if(!S.fly){const off=X(P.x)<0||X(P.x)>w||Y(P.y)<0||Y(P.y)>h;if(!off){const l=X(P.x)>w-130;tag(c,'Drag the puck',X(P.x)+(l?-14:14),Y(P.y)+5,l?'right':'left')}}tag(c,'You',X(S.G.x),Y(S.G.y)+ (S.G.y>2?1:0)*max(30,2.3*s)+(S.G.y>2?0:-max(30,2.6*s)));if(S.pass)tag(c,'Pass option',cl(X(S.pass.x),50,w-50),Y(S.pass.y)+24)}
+ else if(O.mode==='live'&&(L.ph==='idle'||L.ph==='result'))tag(c,L.ph==='idle'?'Tap the ice to start':'Tap the ice for the next play',w/2,28);
+ if(O.mode!=='lab'&&S.ghost)tag(c,'Best spot',X(S.ghost.x)+(S.ghost.x>0?1:-1)*max(56,3.4*s),Y(S.ghost.y)-8)}
+const handle=()=>{const d=max(46,3.2*S.V.s);return{px:X(S.G.x)+sin(S.G.a)*d,py:Y(S.G.y)-cos(S.G.a)*d}};
+
+/* ---------- simulation of one shot ---------- */
+let W=null,anim=null;
+const bodyNow=()=>{const w=world(S.pose,S.G,K());if(S.lunge){const{n,v,p}=S.lunge,mv=(e,f=1)=>{e.x+=v.x*p*f;e.y+=v.y*p*f;e.z=max(e.R*.95,e.z+v.z*p*f)};w[n].forEach(e=>mv(e));const g=O.right;if(n==='glove')mv(w[g?'armR':'armL'][1]);if(n==='blocker'){mv(w[g?'armL':'armR'][1]);mv(w.paddle[0])}}return w};
+function shoot(T,spd,o,done){const P={...S.P,z:.12},r=resolve(P,W,T,o),end=r.k?r.d/r.nd:1.12,tEnd=end*r.nd/o.fps;S.fly={...P};if(r.k===1)S.lunge={n:r.n,v:r.v,p:0};
+ anim={t:0,tEnd,P,T,r,end,rate:calm?1:O.mode==='live'?+O.pace*.8:.55,done,hold:.5}}
+function stepShot(dt){const a=anim;a.t+=dt*a.rate;const q=min(1,a.t/a.tEnd),k=q*a.end;S.fly={x:lerp(a.P.x,a.T.x,k),y:a.P.y*(1-k),z:lerp(.12,a.T.z,k)};S.flyBack=S.fly.y<=0;if(S.lunge)S.lunge.p=ss(.25,1,q);
+ if(q>=1){a.hold-=dt;if(a.hold<0){anim=null;a.done(a.r)}}}
+const setPose=(now)=>{const t=shape(S.st,S.moving,S.st==='post'?sideOf():0);if(now||!S.pose){S.pose=t;return true}let ch=false;for(const k in t)for(let i=0;i<8;i++){const d=t[k][i]-S.pose[k][i];if(abs(d)>.004){S.pose[k][i]+=d*(calm?1:.28);ch=true}else S.pose[k][i]=t[k][i]}return ch};
+
+/* ---------- panels ---------- */
+function gradeHTML(g,title){return`<div class="head"><div class="num score">${g.T}</div><div><h2>${title}</h2><p class="small">Position score out of 100</p></div></div><ul class="g">${g.L.map(l=>`<li class="${l[1]?'':'bad'}"><b>${l[0]}</b><span>${l[2]}</span></li>`).join('')}</ul>`}
+const verdict=t=>t>=90?'Right where you want to be':t>=75?'Close, one adjustment':t>=50?'Net is showing':'Find the shot line first';
+function showCov(){const c=S.cov,hide=(O.mode==='drills'&&!D.done)||(O.mode==='live'&&L.ph!=='result');$('covbox').hidden=hide||!c;
+ if(c){$('b1').style.width=c.b+'%';$('b2').style.width=c.r+'%';$('b3').style.width=c.o+'%';$('k1').textContent=c.b+'%';$('k2').textContent=c.r+'%';$('k3').textContent=c.o+'%'}}
+function caption(eye){const c=S.cov;let t='';
+ if(eye==='goalie')t=O.mode==='drills'&&!D.done?DR[O.drill][1][D.i][2]+'. Line yourself up, then check your position.':'Your eye: find the puck, not the player.';
+ else if(!c)t='No direct shot from here. Seal the post and look for the pass out front.';
+ else t=c.gap?`The puck sees most room ${c.gap.startsWith('over')?c.gap:c.gap==='the five-hole'?'at the five-hole':c.gap}.`+(O.mode==='lab'?' Tap the net to shoot there.':''):'Nothing open that you can’t reach in time.';
+ if($('cap').textContent!==t)$('cap').textContent=t}
+function labPanel(){const o={st:S.st,pass:!!S.pass},g=grade(S.G,S.P,o);let h=gradeHTML(g,verdict(g.T));
+ if(S.pass){const J=ideal(S.pass),d=hypot(J.x-S.G.x,J.y-S.G.y),t=hypot(S.pass.x-S.P.x,S.pass.y-S.P.y)/75+.25,ok=d<=(t-.15)*10;h=h.replace('</ul>',`<li class="${ok?'':'bad'}"><b>Pass</b><span>If it goes across, you have ${ftin(d)} to travel in about ${t.toFixed(1)} s. ${ok?'You can get there from this depth.':'That is too far. Starting deeper shortens the push.'}</span></li></ul>`)}
+ if(S.screen&&shotOpts(S.P,S.G,S.screen).blind)h=h.replace('</ul>','<li class="bad"><b>Sight</b><span>The screen hides the release, which costs you reaction time. Lean to look around it, then get back on the line.</span></li></ul>');
+ if($('labgrade').innerHTML!==h)$('labgrade').innerHTML=h;$('undo').disabled=!hist.length}
+
+/* ---------- lab ---------- */
+const PRE=[['Point shot',{x:-14,y:57}],['Top of circle',{x:-20,y:33}],['Slot',{x:3,y:24}],['Bad angle',{x:-30,y:5}],['2-on-1',{x:-19,y:25},{x:12,y:16}],['Cross-ice pass',{x:-22,y:20},{x:22,y:18}],['Traffic',{x:8,y:55},null,{x:2.4,y:12}],['In tight',{x:5,y:9}],['Behind the net',{x:-6,y:-6}]];
+$('presets').innerHTML=PRE.map((p,i)=>`<button id="pre${i}" data-i="${i}">${p[0]}</button>`).join('');
+const hist=[];
+const snap=()=>{hist.push(JSON.stringify({P:S.P,G:S.G,st:S.st,pass:S.pass,screen:S.screen}));if(hist.length>40)hist.shift()};
+const keep=()=>{if(O.mode==='lab'){O.lab=JSON.parse(JSON.stringify({P:S.P,G:S.G,st:S.st,pass:S.pass,screen:S.screen}));save()}};
+const quiet=()=>{anim=null;S.fly=null;S.flyBack=false;S.lunge=null;S.shots=[];S.hideShooter=false;$('labmsg').textContent='';dirty=true};
+const face=()=>{if(O.auto||O.mode==='live'){const P=S.P,I=ideal(P);S.G.a=I.post?I.a:atan2(P.x-S.G.x,P.y-S.G.y)}};
+const syncChecks=()=>{$('pass').checked=!!S.pass;$('screen').checked=!!S.screen;for(const b of $('stance').children)b.setAttribute('aria-pressed',b.dataset.s===S.st)};
+$('presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;snap();quiet();const p=PRE[b.dataset.i];S.P={...p[1]};S.pass=p[2]?{...p[2]}:null;S.screen=p[3]?{...p[3]}:null;face();syncChecks();refit();keep()};
+let glide=null;
+$('best').onclick=()=>{snap();quiet();const I=ideal(S.P,{pass:!!S.pass});S.st=I.post?'post':'set';glide={from:{...S.G},to:{x:I.x,y:I.y,a:I.a},t:calm?1:0};syncChecks()};
+$('undo').onclick=()=>{if(!hist.length)return;quiet();Object.assign(S,JSON.parse(hist.pop()));syncChecks();refit();keep()};
+$('pass').onchange=e=>{snap();quiet();S.pass=e.target.checked?{x:-sign(S.P.x||-1)*max(10,min(24,abs(S.P.x))),y:cl(S.P.y-3,10,40)}:null;refit();keep()};
+$('screen').onchange=e=>{snap();quiet();const I=ideal(S.P);S.screen=e.target.checked?{x:I.x+I.u.x*6,y:max(4,I.y+I.u.y*6)}:null;refit();keep()};
+const outcome=(r,T)=>r.k?r.k===2?`Save, off your ${NAME[r.n]}. You were already in the way.`:`Save. Your ${NAME[r.n]} got there from ${ftin(r.g)} away.`:`Goal, ${where(T)}.`;
+const labShot=T=>{if(anim||!S.cov)return;quiet();shoot(T,O.spd,shotOpts(S.P,S.G,S.screen,false),r=>{S.shots=[{...T,goal:!r.k}];$('labmsg').textContent=outcome(r,T);S.fly=null;S.lunge=null;dirty=true})};
+const noShot=()=>{$('labmsg').textContent='There is no direct shot from behind the goal line. Move the puck out front.'};
+$('shoot1').onclick=()=>S.cov?labShot(aim(S.cov)):noShot();
+$('shoot25').onclick=()=>{if(!S.cov)return noShot();quiet();const o=shotOpts(S.P,S.G,S.screen,false);let s=0;for(let i=0;i<25;i++){const T=aim(S.cov,.5),r=resolve(S.P,W,T,o);if(r.k)s++;S.shots.push({...T,goal:!r.k})}O.eye='puck';ui();$('labmsg').textContent=`${s} of 25 saved. Black dots are goals. About half were aimed at the open net, so this is harder than a real game.`;dirty=true};
+
+/* ---------- drills ---------- */
+const DR=[
+['Shot-line basics',[
+ [-24,55,'Left point','A long shot with time to read it. Take your ground at the top of the crease.'],
+ [-22,28,'Top of the left circle','Move along the arc, not straight across. Keep the same distance from the net as you go.'],
+ [0,28,'High slot','Dead centre. Both sides of the net should look equal behind you.'],
+ [22,28,'Top of the right circle','Mirror image. Check the posts: most goalies drift further on one side than the other.'],
+ [24,55,'Right point','Back to the long shot. Small steps, because the angle hardly changes this far out.']]],
+['Corner walk-out',[
+ [-37,3,'Puck in the corner','There is almost no net to shoot at. Own the post first.','post'],
+ [-27,11,'Walking off the wall','Come off the post early. Stay close to the short side, because that is the shorter, faster shot.'],
+ [-17,15,'Bottom of the circle','The angle opens with each stride. Move with the puck in small shuffles.'],
+ [-5,18,'Into the slot','Arrive in the middle before the shooter does.']]],
+['Cross-ice one-timer',[
+ [-22,20,'Left dot, seam open','A pass is coming. Give up a little depth so the push across is short.','set',{pass:[22,18]}],
+ [22,18,'Pass lands on the right dot','Turn your head first, then push on a straight line to the new spot.'],
+ [20,27,'Seam open from the right','Again, respect the shot but keep the pass in reach.','set',{pass:[-20,22]}],
+ [-20,22,'One-timer, left side','Beat the pass, then stop. A still goalie on the line beats a sliding one.']]],
+['Breakaway',[
+ [0,58,'Shooter crosses the blue line','Come well out past the crease. You need room to back up.','set',{D:10.5}],
+ [1,32,'Top of the circles','Start your retreat and match the shooter’s speed. Keep your chest up.','set',{D:7.5}],
+ [-2,17,'Hash marks','You should be near the top of the crease, still moving back slowly.','set',{D:5}],
+ [-5,8,'Deke to your left','Stay patient and arrive with them. Push across, don’t reach.','set',{D:2.8}]]],
+['2-on-1',[
+ [-21,46,'Two-on-one at the line','Your job is the shooter. Your defender takes the pass. Stay honest on depth.','set',{pass:[14,44]}],
+ [-19,28,'Top of the circle','Square to the puck and a step deeper than you would be without the second player.','set',{pass:[10,24]}],
+ [-16,16,'Decision time','Play the shot, and know where the back door is.','set',{pass:[8,10]}],
+ [8,10,'The pass gets through','Get across low and sealed. The puck is close, so stay tight to the net.']]],
+['Point shots through traffic',[
+ [2,57,'Middle point, screen in front','Find the puck around the body, then get back on the line. Square to the puck, not the screen.','set',{screen:[1.2,13]}],
+ [-26,54,'Left point, screen','Look around the short side first. It gets you back to centre quicker.','set',{screen:[-5,11]}],
+ [20,48,'Right side, screen','Hold your ground at the top of the crease so tips have less room to change.','set',{screen:[5,12]}]]],
+['Behind the net',[
+ [-6,-6,'Behind, left side','Seal the near post and look over your shoulder. The danger is the pass out front.','post'],
+ [6,-6,'Behind, right side','Post to post, before the puck gets there.','post'],
+ [7,1,'Wraparound try','Stay sealed. Nothing goes in under you or between you and the post.','post'],
+ [3,17,'Pass out to the slot','Push off the post straight to the shot line.']]],
+['Power-play rotation',[
+ [0,56,'Quarterback up top','Start centred. Know where the two flank shooters are.','set',{pass:[-26,27]}],
+ [-26,27,'Left flank','The one-timer side. Shorten up, because the far flank is open.','set',{pass:[25,25]}],
+ [25,25,'Right flank','Long push. Lead with your eyes and arrive set.','set',{pass:[0,22]}],
+ [0,22,'Bumper in the slot','Quick release from the middle. Centre up and hold.'],
+ [-15,2.5,'Net-front, left goal line','Back to the post. The jam play and the pass across are both live.','post']]],
+['Second-chance shots',[
+ [-12,24,'First shot','Make the first save from the right spot and the rebound gets easier.'],
+ [-8,8,'Rebound to your left','You are down now. Stay down and push to the puck.','fly'],
+ [7,7,'Loose puck, other side','Get your eyes there, then your knee. Keep your pads on the ice.','fly']]]
+];
+$('drill').innerHTML=DR.map((d,i)=>`<option value="${i}">${d[0]}</option>`).join('');
+const D={i:0,sc:[],done:false,end:false};
+const drillNames=()=>{for(const o of $('drill').options){const b=O.best[o.value];o.textContent=DR[o.value][0]+(b!=null?` (best ${b})`:'')}};
+function dStep(first){const d=DR[O.drill][1],s=d[D.i],o=s[4]||{};D.done=D.end=false;quiet();S.P={x:s[0],y:s[1]};const m=p=>p?{x:p[0],y:p[1]}:null;S.pass=m(o.pass);S.screen=m(o.screen);S.others=[];S.ghost=null;S.help=false;
+ if(first){D.sc=[];S.G={x:0,y:3,a:0};S.st='set'}face();
+ $('dt').textContent=s[2];$('dn').textContent=first?'Drag yourself to where you would play this, and pick your stance.':'The puck has moved. Take your new position.';$('dgrade').innerHTML='';$('check').textContent='Check my position';
+ $('dots').innerHTML=d.map((_,i)=>`<i class="${i<D.i?'done':i===D.i?'on':''}"></i>`).join('');syncChecks();refit();ui()}
+$('check').onclick=()=>{const d=DR[O.drill][1],s=d[D.i],o=s[4]||{};
+ if(D.end){D.i=0;dStep(true);return}
+ if(D.done){D.i++;dStep();return}
+ const g=grade(S.G,S.P,{st:S.st,s:s[3],pass:!!o.pass,D:o.D});D.sc.push(g.T);D.done=true;S.help=true;S.ghost={...g.I,s:s[3]};$('dn').textContent=s[5];
+ $('dgrade').innerHTML=gradeHTML(g,verdict(g.T));
+ if(D.i===d.length-1){D.end=true;const a=round(D.sc.reduce((x,y)=>x+y,0)/D.sc.length),b=O.best[O.drill],rec=b==null||a>b;if(rec)O.best[O.drill]=a;save();drillNames();$('drill').value=O.drill;
+  const w=D.sc.indexOf(min(...D.sc));$('dgrade').insertAdjacentHTML('afterbegin',`<div class="head"><div class="num score">${a}</div><div><h2>Drill finished</h2><p class="small">Average of ${D.sc.length} spots${rec&&b!=null?', a new best':''}. ${D.sc[w]<90?'Weakest spot: '+d[w][2].toLowerCase()+' ('+D.sc[w]+').':'Every spot was on the money.'}</p></div></div>`);$('check').textContent='Run it again'}
+ else $('check').textContent='Next spot';
+ $('dots').children[D.i].className='done';ui();dirty=true};
+// step tuple: x, y, title, note, stance, options
+for(const d of DR)for(const s of d[1]){const[x,y,t,n,st,o]=s;s.length=0;s.push(x,y,t,st||'set',o||{},n)}
+$('drill').onchange=e=>{O.drill=+e.target.value;save();D.i=0;dStep(true)};
+$('restart').onclick=()=>{D.i=0;dStep(true)};
+
+/* ---------- live ---------- */
+const R=(a,b)=>a+random()*(b-a);
+const PLAYS={
+ wing:['Rush down the wing',m=>({p:[m*R(24,32),62],s:[['carry',[m*R(22,27),38],1.1],['carry',[m*R(17,23),R(20,27)],.8]],v:R(70,85)})],
+ one:['Cross-ice one-timer',m=>({p:[m*22,R(18,25)],s:[['hold',R(.7,1.5)],['pass',[-m*R(18,23),R(17,24)]],['hold',R(.3,.55)]],v:R(75,90)})],
+ brk:['Breakaway',m=>({p:[m*4,62],s:[['carry',[m*2,34],1.2],['carry',[0,18],.8],['carry',[m*R(3,6),R(9,13)],.5]],v:R(45,65)})],
+ two:['2-on-1',m=>random()<.5?{p:[m*20,60],m2:[-m*13,R(17,22)],s:[['carry',[m*19,36],1.1],['carry',[m*17,R(21,26)],.75]],v:R(70,85)}:{p:[m*20,60],s:[['carry',[m*19,36],1.1],['carry',[m*17,25],.7],['pass',[-m*R(9,14),R(13,18)]],['hold',R(.15,.35)]],v:R(65,80)}],
+ pt:['Point shot, traffic',m=>({p:[m*26,54],scr:[m*-1.5,12],s:[['hold',R(.4,.9)],['pass',[-m*R(8,18),57]],['hold',R(.35,.7)]],v:R(80,95)})],
+ low:['Corner to slot',m=>({p:[m*36,4],s:[['hold',R(.6,1.2)],['pass',[-m*R(0,7),R(17,23)]],['hold',R(.4,.65)]],v:R(60,75)})],
+ back:['From behind the net',m=>({p:[m*7,-6],s:[['carry',[-m*6,-6.5],1.2],['hold',R(.2,.5)],['pass',[-m*R(4,11),R(12,18)]],['hold',R(.4,.65)]],v:R(60,75)})]};
+$('playsel').innerHTML='<option value="mix">Random mix</option>'+Object.entries(PLAYS).map(([k,p])=>`<option value="${k}">${p[0]}</option>`).join('');
+const L={ph:'idle',play:null,vx:0,vy:0,tx:0,ty:0,keys:{}};
+const tally=()=>{const n=O.sv+O.gl;$('t1').textContent=O.sv;$('t2').textContent=O.gl;$('t3').textContent=n?round(O.ps/n):'–'};
+function idleLive(){L.ph='idle';quiet();S.P={x:0,y:45};S.G={x:0,y:4.5,a:0};S.st='set';S.pass=S.screen=S.ghost=null;S.others=[];S.help=false;S.moving=false;L.tx=0;L.ty=4.5;document.body.classList.remove('play');syncChecks();refit();ui()}
+function begin(same){quiet();if(!same||!L.play){const ks=Object.keys(PLAYS),k=O.playsel==='mix'?ks[random()*ks.length|0]:O.playsel;L.play={k,...PLAYS[k][1](random()<.5?-1:1)}}
+ const p=L.play;S.P={x:p.p[0],y:p.p[1]};S.screen=p.scr?{x:p.scr[0],y:p.scr[1]}:null;S.pass=null;S.ghost=null;S.help=false;S.st='set';S.moving=false;
+ // everyone who will touch the puck is on the ice from the start
+ S.others=p.s.filter(q=>q[0]==='pass').map(q=>({x:q[1][0],y:q[1][1]}));if(p.m2)S.others.push({x:p.m2[0],y:p.m2[1]});
+ const I=ideal(S.P);S.G={x:I.x,y:I.y,a:I.a};L.tx=I.x;L.ty=I.y;L.vx=L.vy=0;L.i=-1;L.t=0;L.ph='play';L.from={...S.P};L.dur=.7;
+ $('lgrade').innerHTML=`<p><b>${PLAYS[p.k][0]}.</b> Get on the line early, then stop.</p>`;$('again').disabled=true;$('start').disabled=true;document.body.classList.add('play');
+ refit([[S.P.x,S.P.y],...p.s.filter(q=>q[1].length).map(q=>q[1]),...(p.m2?[p.m2]:[])]);syncChecks();ui();$('rink').focus({preventScroll:true})}
+function stepLive(dt){dt*=+O.pace;const p=L.play,G=S.G;
+ let kx=(L.keys.ArrowRight?1:0)-(L.keys.ArrowLeft?1:0),ky=(L.keys.ArrowUp?1:0)-(L.keys.ArrowDown?1:0);if(kx||ky){L.tx=cl(G.x+kx*1.1,-9,9);L.ty=cl(G.y+ky*1.1,.55,15);L.kd=true}else if(L.kd){L.kd=false;L.tx=G.x;L.ty=G.y}
+ const dx=L.tx-G.x,dy=L.ty-G.y,d=hypot(dx,dy),mx=S.st==='fly'?6:10.5,want=min(mx,d*9),wx=d?dx/d*want:0,wy=d?dy/d*want:0,a=42*dt,ex=wx-L.vx,ey=wy-L.vy,e=hypot(ex,ey);if(e>a){L.vx+=ex/e*a;L.vy+=ey/e*a}else{L.vx=wx;L.vy=wy}
+ G.x=cl(G.x+L.vx*dt,-9,9);G.y=cl(G.y+L.vy*dt,.55,15);const sp=hypot(L.vx,L.vy);S.moving=sp>2.2;
+ const I=ideal(S.P),ta=I.post?I.a:atan2(S.P.x-G.x,S.P.y-G.y),da=wrapA(ta-G.a);G.a+=cl(da,-5*dt,5*dt);
+ L.t+=dt;const k=min(1,L.t/L.dur),q=p.s[L.i];if(q&&q[0]!=='hold'){S.P.x=lerp(L.from.x,q[1][0],k);S.P.y=lerp(L.from.y,q[1][1],k)}
+ S.hideShooter=!!q&&q[0]==='pass';
+ if(k>=1){L.i++;L.t=0;L.from={...S.P};const n=p.s[L.i];if(q&&q[0]==='pass')S.others=S.others.filter(o=>hypot(o.x-S.P.x,o.y-S.P.y)>.5);
+  if(!n){release();return}
+  if(n[0]==='pass')S.others.push({...S.P});
+  L.dur=n[0]==='hold'?n[1]:n[0]==='carry'?n[2]:hypot(n[1][0]-S.P.x,n[1][1]-S.P.y)/72}}
+function release(){S.hideShooter=false;L.ph='flight';setPose(true);W=bodyNow();const o=shotOpts(S.P,S.G,S.screen,S.moving,L.play.v),cov=coverage(S.P,W,o),T=aim(cov,.35),mv=S.moving;
+ S.help=true;S.cov=cov;S.frozen=cov;shoot(T,L.play.v,o,r=>{L.ph='result';const g=grade(S.G,S.P,{live:true,st:S.st,moving:mv,pass:!!L.play.m2});if(r.k)O.sv++;else O.gl++;O.ps+=g.T;save();tally();S.fly=null;S.shots=[{...T,goal:!r.k}];S.ghost={...g.I,s:'set'};
+  $('lgrade').innerHTML=`<h2 style="font-size:32px;color:${r.k?'var(--blue)':'var(--redtext)'}">${outcome(r,T)}</h2>`+gradeHTML(g,r.k?g.T>=75?'Good process, good result':'You got away with one':g.T>=80?'Good position. Sometimes they just beat you':verdict(g.T))+(o.blind?'<p>The screen hid the release. Move your head to find the puck.</p>':'');
+  $('start').disabled=$('again').disabled=false;$('start').textContent='Next play';document.body.classList.remove('play');ui();dirty=true})}
+$('start').onclick=()=>begin();$('again').onclick=()=>begin(true);
+$('clear').onclick=()=>{O.sv=O.gl=O.ps=0;save();tally()};
+$('playsel').onchange=e=>{O.playsel=e.target.value;save()};$('pace').onchange=e=>{O.pace=e.target.value;save()};
+
+/* ---------- shared UI ---------- */
+const eyeNow=()=>O.mode==='drills'&&!D.done?'goalie':O.mode==='live'?(L.ph==='result'?(S.eyeR||'puck'):'goalie'):O.eye;
+function ui(){for(const b of $('modes').children)b.setAttribute('aria-selected',b.dataset.m===O.mode);for(const m of['lab','drills','live'])$('p-'+m).hidden=m!==O.mode;
+ const e=eyeNow(),lock=(O.mode==='drills'&&!D.done)||(O.mode==='live'&&L.ph!=='result');for(const b of $('eye').children){b.setAttribute('aria-pressed',b.dataset.e===e);b.disabled=lock&&b.dataset.e==='puck'}
+ $('undo').hidden=$('p-lab2').hidden=O.mode!=='lab';$('spdv').textContent=O.spd+' mph';$('hgtv').textContent=`${O.hgt/12|0} ft ${O.hgt%12} in`;$('spd').value=O.spd;$('hgt').value=O.hgt;$('auto').checked=O.auto;$('right').checked=O.right;$('auto').parentNode.hidden=O.mode==='live';$('spd').parentNode.hidden=O.mode==='live';
+ $('pace').value=O.pace;$('playsel').value=O.playsel;$('drill').value=O.drill;$('zoom').setAttribute('aria-pressed',S.zoom);dirty=true}
+function mode(m){O.mode=m;save();quiet();glide=null;document.body.classList.remove('play');S.others=[];S.ghost=null;S.moving=false;S.frozen=null;
+ if(m==='lab'){const l=JSON.parse(JSON.stringify(O.lab));Object.assign(S,l);S.help=true;L.ph='idle';syncChecks();refit();ui()}
+ else if(m==='drills'){L.ph='idle';D.i=0;dStep(true)}else{idleLive();$('start').disabled=false;$('start').textContent='Start the play';$('again').disabled=true;tally()}}
+const go=m=>{mode(m);try{history.replaceState(null,'','#'+m)}catch{}};
+$('modes').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.m)};
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['lab','drills','live'].includes(h)&&h!==O.mode)mode(h)});
+$('eye').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(O.mode==='live')S.eyeR=b.dataset.e;else O.eye=b.dataset.e;save();ui()};
+const stance=s=>{if(L.ph==='flight')return;if(O.mode==='lab'){snap();quiet()}S.st=s;syncChecks();keep();dirty=true};
+$('stance').onclick=e=>{const b=e.target.closest('button');if(b&&!(O.mode==='drills'&&D.done)&&!(O.mode==='live'&&L.ph==='result'))stance(b.dataset.s)};
+$('zoom').onclick=()=>{S.zoom=!S.zoom;ui();refit()};
+$('spd').oninput=e=>{O.spd=+e.target.value;S.shots=[];save();ui()};$('hgt').oninput=e=>{O.hgt=+e.target.value;S.shots=[];save();ui();pairs()};
+$('auto').onchange=e=>{O.auto=e.target.checked;if(!(O.mode==='drills'&&D.done))face();save();keep();ui()};$('right').onchange=e=>{O.right=e.target.checked;S.shots=[];setPose(true);save();ui();pairs()};
+const free=()=>O.mode==='lab'?!anim:O.mode==='drills'?!D.done:L.ph==='play';
+const clampG=()=>{S.G.x=cl(S.G.x,-10,10);S.G.y=cl(S.G.y,.55,16)};
+const clampP=p=>{p.x=cl(p.x,-40,40);p.y=cl(p.y,-9,63);if(abs(p.x)<3.8&&p.y<1.2&&p.y>-4)p.y=p.y>-1.5?1.2:-4;const cx=14.5;if(abs(p.x)>cx&&p.y<17){const d=hypot(abs(p.x)-cx,p.y-17);if(d>26){p.x=sign(p.x)*(cx+(abs(p.x)-cx)*26/d);p.y=17+(p.y-17)*26/d}}};
+/* pointer */
+let drag=null;const rk=$('rink');
+const pos=e=>{const r=rk.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+function pick(x,y){if(!free())return null;if(O.mode==='live')return'live';const near=(q,r)=>{const d=hypot(X(q.x)-x,Y(q.y)-y);return d<r?d:1e9};
+ if(!O.auto){const h=handle();if(hypot(h.px-x,h.py-y)<24)return'turn'}
+ const c=[['G',near(S.G,max(34,2.4*S.V.s))]];if(O.mode==='lab'){c.push(['P',near(S.P,30)]);if(S.pass)c.push(['pass',near(S.pass,30)]);if(S.screen)c.push(['screen',near(S.screen,26)])}
+ c.sort((a,b)=>a[1]-b[1]);return c[0][1]<1e9?c[0][0]:null}
+rk.addEventListener('touchstart',e=>{const t=e.touches[0];if(pick(...pos(t)))e.preventDefault()},{passive:false});
+rk.addEventListener('pointerdown',e=>{const[x,y]=pos(e),k=pick(x,y);if(!k)return;rk.setPointerCapture(e.pointerId);if(O.mode==='lab'){snap();quiet();glide=null}const q=k==='live'?{x:L.tx,y:L.ty}:k==='turn'?S.G:S[k];drag={k,x,y,ox:q.x,oy:q.y}});
+rk.addEventListener('pointermove',e=>{const[x,y]=pos(e);if(!drag){rk.style.cursor=pick(x,y)?'grab':O.mode==='live'?'pointer':'default';return}const nx=drag.ox+(x-drag.x)/S.V.s,ny=drag.oy-(y-drag.y)/S.V.s,k=drag.k;
+ if(k==='live'){L.tx=cl(nx,-9,9);L.ty=cl(ny,.55,15);return}
+ if(k==='turn'){const p=inv(x,y);S.G.a=atan2(p.x-S.G.x,p.y-S.G.y)}else{S[k].x=nx;S[k].y=ny;if(k==='G')clampG();else clampP(S[k]);if(k==='G'||k==='P')face()}dirty=true});
+const drop=()=>{if(!drag)return;const k=drag.k;drag=null;if(k!=='live'&&k!=='turn'&&k!=='G')refit();keep();dirty=true};
+rk.addEventListener('pointerup',drop);rk.addEventListener('pointercancel',drop);
+rk.addEventListener('click',()=>{if(O.mode==='live'&&(L.ph==='idle'||L.ph==='result'))begin()});
+const typing=e=>/INPUT|SELECT|TEXTAREA/.test(e.target.tagName);
+addEventListener('keydown',e=>{if(typing(e))return;const ar=e.key.startsWith('Arrow');
+ if(O.mode==='live'){if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();if(e.repeat)return;if(L.ph==='play')stance('fly');else if(L.ph!=='flight')begin();return}if(ar&&L.ph==='play'){e.preventDefault();L.keys[e.key]=true}return}
+ if(ar&&free()&&document.activeElement===rk){e.preventDefault();if(O.mode==='lab'&&!e.repeat){snap();quiet()}const s=e.shiftKey?.5:1/6;S.G.x+=e.key==='ArrowRight'?s:e.key==='ArrowLeft'?-s:0;S.G.y+=e.key==='ArrowUp'?s:e.key==='ArrowDown'?-s:0;clampG();face();keep();dirty=true}});
+addEventListener('keyup',e=>{delete L.keys[e.key];if(O.mode==='live'&&e.code==='Space'&&L.ph==='play'&&S.st==='fly')stance('set')});
+addEventListener('blur',()=>{L.keys={}});
+$('view').addEventListener('click',e=>{if(O.mode!=='lab'||eyeNow()!=='puck'||!S.cov||!S.C)return;const r=$('view').getBoundingClientRect(),u=(e.clientX-r.left-S.C.cx)/S.C.f,v=-(e.clientY-r.top-S.C.cy)/S.C.f,C=S.C;
+ // line from the puck through the tapped point, to the goal line
+ const dx=C.s+C.c*u,dy=C.c-C.s*u;if(dy>=0)return;const k=-C.y/dy,x=C.x+dx*k,z=C.z+v*k;if(abs(x)<3&&z<4&&z>-.3)labShot({x:cl(x,-2.88,2.88),z:cl(z,.12,3.88)});else $('labmsg').textContent='That one misses the net. Tap inside the posts.'});
+
+/* ---------- teaching pairs ---------- */
+const PAIRS=[
+ ['Angle','Put the middle of your chest on the line from the puck to the middle of the net. The line starts at the puck, not at the shooter’s body.',{x:-18,y:26},[I=>({G:{...I,x:I.x+1.1,y:I.y+.5}}),'A foot off the line'],[I=>({G:I}),'On the line']],
+ ['Square','Hips, shoulders and toes all face the puck. Being on the line but turned away makes you narrower and lets rebounds go anywhere.',{x:-18,y:26},[I=>({G:{...I,a:I.a+.85}}),'Turned about 50° away'],[I=>({G:I}),'Facing the puck']],
+ ['Depth','Come out to take away net on clear outside shots. Give some of it back when there is a pass option or the puck gets close.',{x:2,y:30},[I=>({G:{...I,x:I.x-I.u.x*4.7,y:.9}}),'Back on the goal line'],[I=>({G:I}),'Top of the crease']],
+ ['Set','Get there early and stop. Moving feet open the five-hole, and your hands can’t react until you settle.',{x:14,y:24},[I=>({G:I,mv:true}),'Still pushing across'],[I=>({G:I}),'Feet still']]];
+$('pairs').innerHTML=PAIRS.map((p,i)=>`<article><h3>${p[0]}</h3><p>${p[1]}</p><div class="duo">${[3,4].map(j=>`<figure><canvas id="pc${i}${j}" role="img" aria-label="${p[j][1]}"></canvas><figcaption><b>${p[j][1]}</b><br><span id="pt${i}${j}"></span></figcaption></figure>`).join('')}</div></article>`).join('');
+function pairs(){PAIRS.forEach((p,i)=>[3,4].forEach(j=>{const q=p[j][0](ideal(p[2])),w=world(shape('set',!!q.mv,0),q.G,K()),o={fps:75*1.467,react:.11,slow:q.mv?.3:1},cov=coverage(p[2],w,o),[c,cw,ch]=setup($('pc'+i+j));if(!cw)return;drawPuckEye(c,cw,ch,{P:p[2],W:w,cov,mini:true});$('pt'+i+j).textContent=cov.b+'% blocked, '+cov.o+'% open'}))}
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(now){const dt=min(.05,(now-last)/1000);last=now;
+ if(glide){glide.t=min(1,glide.t+dt*2.2);const k=ss(0,1,glide.t),a=glide.from,b=glide.to;S.G={x:lerp(a.x,b.x,k),y:lerp(a.y,b.y,k),a:a.a+wrapA(b.a-a.a)*k};if(glide.t>=1){glide=null;keep()}dirty=true}
+ if(O.mode==='live'&&L.ph==='play'){stepLive(dt);dirty=true}
+ if(anim){stepShot(dt);dirty=true}
+ if(!(O.mode==='live'&&(L.ph==='flight'||L.ph==='result'))&&setPose())dirty=true;
+ if(S.V&&S.VT&&!drag){for(const k of['s','cx','cy']){const d=S.VT[k]-S.V[k];if(abs(d)>.01){S.V[k]+=d*.16;dirty=true}else S.V[k]=S.VT[k]}}
+ if(dirty){dirty=false;W=bodyNow();
+  if(O.mode==='live'&&(L.ph==='flight'||L.ph==='result'))S.cov=S.frozen;else if(!anim)S.cov=coverage(S.P,W,shotOpts(S.P,S.G,S.screen,S.moving));
+  drawRink(W);const e=eyeNow(),[c,w,h]=setup($('view'));if(w){if(e==='puck')S.C=drawPuckEye(c,w,h,{P:S.P,W,cov:S.cov,shots:S.shots,fly:S.fly,flyBack:S.flyBack,screen:S.screen});else drawGoalieEye(c,w,h)}
+  caption(e);showCov();if(O.mode==='lab')labPanel()}
+ requestAnimationFrame(frame)}
+const ro=new ResizeObserver(()=>{refit(undefined,true);pairs()});
+drillNames();const h0=location.hash.slice(1);mode(['lab','drills','live'].includes(h0)?h0:O.mode);setPose(true);ro.observe(rk);pairs();requestAnimationFrame(frame);
+}
+</script></body></html>
