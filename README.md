@@ -4,6 +4,8 @@ A free ice hockey goaltending simulator that runs in any phone or computer brows
 
 **Open it: https://simundsonkmc.github.io/goalie-simulator/**
 
+![The position lab: an overhead rink on the left, and the net as the puck sees it on the right, with open net in red](images/position-lab.png)
+
 ## What you can do
 
 - **Position lab:** place the puck and yourself anywhere, get live coaching on angle and depth, and take shots. Stances are set, butterfly, RVH and VH.
@@ -12,7 +14,27 @@ A free ice hockey goaltending simulator that runs in any phone or computer brows
 
 In the puck's view, red is open net and yellow is net you can reach in time.
 
+## Screenshots
+
+**Drills:** place yourself, then check your spot against the best one.
+
+![A 2-on-1 drill after checking, with the best spot circled and the open net shown in red](images/drill-result.png)
+
+**Live shots:** each play ends with a breakdown of where you were when the puck arrived.
+
+![A save in live shots, with the goalie partway into the butterfly](images/live-shots.png)
+
+**On a phone:** drag to move, and hit the big button to drop.
+
+<img src="images/phone-live.png" width="320" alt="Live shots on a phone, with the goalie's view, the rink and a large Butterfly button">
+
+**Four habits:** the mistake and the fix, side by side, from the puck's view.
+
+![Pairs of pictures comparing good and bad angle, squareness, depth and being set](images/four-habits.png)
+
 ## RVH or VH: where the numbers come from
+
+![RVH and VH side by side in three situations, with NHL save percentages](images/rvh-vs-vh.png)
 
 No public stats record which post technique a goalie used, so nobody can quote a true save percentage for each one. The page shows NHL save percentages by situation instead. They were counted from about 968,000 shots on goal (2010–11 to 2022–23) in [hockeyR-data](https://github.com/danmorse314/hockeyR-data).
 
