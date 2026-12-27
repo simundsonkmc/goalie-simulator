@@ -6,11 +6,40 @@ A free ice hockey goaltending simulator that runs in any phone or computer brows
 
 ## What you can do
 
-- **Position lab:** place the puck and yourself anywhere, get live coaching on angle and depth, and take shots.
-- **Drills:** nine scored drills, including breakaway, 2-on-1, cross-ice one-timer, corner walk-out and behind the net.
-- **Live shots:** plays develop in real time. Get to the shot line early and be still at the release.
+- **Position lab:** place the puck and yourself anywhere, get live coaching on angle and depth, and take shots. Stances are set, butterfly, RVH and VH.
+- **Drills:** ten scored drills, including breakaway, 2-on-1, cross-ice one-timer, behind the net and RVH or VH.
+- **Live shots:** plays develop in real time. Get to the shot line early and be still at the release. Drop into the butterfly with B, Space, the on-screen button or a second finger on the ice, or let the goalie drop on low shots.
 
 In the puck's view, red is open net and yellow is net you can reach in time.
+
+## RVH or VH: where the numbers come from
+
+No public stats record which post technique a goalie used, so nobody can quote a true save percentage for each one. The page shows NHL save percentages by situation instead. They were counted from about 968,000 shots on goal (2010–11 to 2022–23) in [hockeyR-data](https://github.com/danmorse314/hockeyR-data).
+
+| Situation | Save % | Shots |
+|---|---|---|
+| Dead angle, more than 20 ft out | 97.1 | 26,715 |
+| Dead angle, inside 20 ft | 92.3 | 16,576 |
+| Wraparound | 93.9 | 11,002 |
+
+- "Dead angle" means 70 to 90 degrees off the middle of the ice, not counting wraparounds and rebounds. Distance is to the middle of the net.
+- Empty nets and shootouts are left out. 2023–24 is left out because its data comes from a different feed.
+- Shot locations are recorded by hand, so they can be off by a few feet.
+- Which stance to use in each spot is coaching guidance, not something these numbers prove.
+
+## Sources and credits
+
+**NHL shot data:** [hockeyR-data](https://github.com/danmorse314/hockeyR-data) by danmorse314, scraped from NHL play-by-play with [hockeyR](https://github.com/danmorse314/hockeyR). The save percentages above were calculated from it for this project.
+
+**RVH and VH guidance:**
+
+- [RVH vs Overlap, what's better?](https://members.thecoachessite.com/article/rvh-vs-overlap-whats-better) (The Coaches Site): overlap for a short-side threat with no backdoor option, RVH for dead angles with pass options
+- [Performing the Reverse Vertical Horizontal](https://www.goaliemonkey.com/learn/performing-the-reverse-vertical-horizontal) (GoalieMonkey): RVH for wraparounds, sharp angles and plays at the near post
+- [Goaltending Program Book](https://cdn1.sportngin.com/attachments/document/cbea-3028700/Goaltending_Program_Book.pdf) (PDF): how RVH and VH are defined
+- [RVH goalie technique under microscope during Playoffs](https://www.nhl.com/news/rvh-goalie-technique-under-microscope-318463586) (NHL.com): the gap over the short-side shoulder
+- [Penguins and Islanders goalie breakdown](https://www.pensburgh.com/2021/5/13/22433968/tristan-jarry-vs-semyon-varlamov-penguins-islanders-series-preview) (PensBurgh): RVH replacing VH around 2012
+
+These articles were used through search excerpts, not read in full, so check the originals for detail. The advice in the simulator is a simplified blend of them and general coaching practice, and none of these authors have reviewed or endorsed it.
 
 ## Good to know
 
