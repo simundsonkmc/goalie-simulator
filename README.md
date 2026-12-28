@@ -9,7 +9,7 @@ A free ice hockey goaltending simulator that runs in any phone or computer brows
 ## What you can do
 
 - **Position lab:** place the puck and yourself anywhere, get live coaching on angle and depth, and take shots. Stances are set, butterfly, RVH and VH.
-- **Shooter:** choose a left or right shot and a close, normal or far release. The shooter's body stays put and the puck moves, so you can see how much the angle changes.
+- **Shooter:** choose a left or right shot and a close, normal or far release. The shooter's body stays put and the puck moves, so you can see how much the angle changes. The player waiting for a pass has the same choices, set separately.
 - **Passes:** turn on "Pass option" and press "Send the pass" to move the puck across while you stay put, so you can see what the pass opens up. Press it again to send it back.
 - **Depth with a second attacker:** the best spot moves deeper when a pass would mean a long push with little time, and stays further out when it wouldn't. Playing a bit deeper than that costs no points. After a live play with a pass, you see how deep you were when it left and how far you had to push.
 - **Your hands:** press "Place my hands", then drag your glove, blocker and elbows in the picture or use the sliders. Coverage updates as you go, and your hand position carries into drills and live shots.
