@@ -11,6 +11,7 @@ A free ice hockey goaltending simulator that runs in any phone or computer brows
 - **Position lab:** place the puck and yourself anywhere, get live coaching on angle and depth, and take shots. Stances are set, butterfly, RVH and VH.
 - **Shooter:** choose a left or right shot and a close, normal or far release. The shooter's body stays put and the puck moves, so you can see how much the angle changes.
 - **Passes:** turn on "Pass option" and press "Send the pass" to move the puck across while you stay put, so you can see what the pass opens up. Press it again to send it back.
+- **Depth with a second attacker:** the best spot moves deeper when a pass would mean a long push with little time, and stays further out when it wouldn't. Playing a bit deeper than that costs no points. After a live play with a pass, you see how deep you were when it left and how far you had to push.
 - **Your hands:** press "Place my hands", then drag your glove, blocker and elbows in the picture or use the sliders. Coverage updates as you go, and your hand position carries into drills and live shots.
 - **Drills:** ten scored drills, including breakaway, 2-on-1, cross-ice one-timer, behind the net and RVH or VH.
 - **Live shots:** plays develop in real time. Get to the shot line early and be still at the release. Drop into the butterfly with B, Space, the on-screen button or a second finger on the ice, or let the goalie drop on low shots. Shooters can pull the puck in or push it out just before they shoot.
@@ -68,7 +69,14 @@ No public stats record which post technique a goalie used, so nobody can quote a
 - [RVH goalie technique under microscope during Playoffs](https://www.nhl.com/news/rvh-goalie-technique-under-microscope-318463586) (NHL.com): the gap over the short-side shoulder
 - [Penguins and Islanders goalie breakdown](https://www.pensburgh.com/2021/5/13/22433968/tristan-jarry-vs-semyon-varlamov-penguins-islanders-series-preview) (PensBurgh): RVH replacing VH around 2012
 
-These articles were used through search excerpts, not read in full, so check the originals for detail. The advice in the simulator is a simplified blend of them and general coaching practice, and none of these authors have reviewed or endorsed it.
+**Depth with a pass threat:**
+
+- [How To Play The Toughest Position In Sports](https://deadspin.com/how-to-play-the-toughest-position-in-sports-1742342331/) (Deadspin): playing further back shortens the push on every lateral play, and goalies who play high are taught to move back while the puck is passed side to side
+- [Analytics with Alison: The Art of the Pass](https://www.nhl.com/kraken/news/seattle-kraken-analytics-with-alison-art-of-passing-330693758) (NHL.com): passes across the slot force a goalie to move and open up more net
+
+Neither article gives distances. How much deeper to play, and the pass and push speeds behind it, are estimates made for this project.
+
+The RVH and VH articles were used through search excerpts, not read in full, so check the originals for detail. The advice in the simulator is a simplified blend of them and general coaching practice, and none of these authors have reviewed or endorsed it.
 
 ## Good to know
 

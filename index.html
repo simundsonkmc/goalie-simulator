@@ -145,7 +145,7 @@ footer p{max-width:75ch}
 <div class="pairs" id="posts"></div>
 <p class="small" style="max-width:80ch;margin-top:26px">NHL figures: counted for this page from about 968,000 shots on goal, 2010–11 to 2022–23, using public play-by-play from <a href="https://github.com/danmorse314/hockeyR-data">hockeyR-data</a> by danmorse314. Empty nets and shootouts are left out. “Second shot” means the same team got another shot on goal within 2 seconds. Which stance to use is coaching guidance, not something these numbers prove.</p>
 <p class="small" style="max-width:80ch;margin-top:12px">Guidance drawn from <a href="https://members.thecoachessite.com/article/rvh-vs-overlap-whats-better">The Coaches Site</a>, <a href="https://www.goaliemonkey.com/learn/performing-the-reverse-vertical-horizontal">GoalieMonkey</a>, the <a href="https://cdn1.sportngin.com/attachments/document/cbea-3028700/Goaltending_Program_Book.pdf">Goaltending Program Book</a> (PDF), <a href="https://www.nhl.com/news/rvh-goalie-technique-under-microscope-318463586">NHL.com</a> and <a href="https://www.pensburgh.com/2021/5/13/22433968/tristan-jarry-vs-semyon-varlamov-penguins-islanders-series-preview">PensBurgh</a>. These were used through search excerpts, not read in full, and none of the authors have reviewed this page.</p></div></section>
-<footer class="wrap small"><p>Rink, crease and net are drawn to NHL dimensions (6 by 4 ft net, 6 ft crease radius). Best spots follow common coaching guidance, and reach assumes you read the release well and start moving about 0.1 seconds after it. How far the puck sits from the shooter’s body, and how far your arms reach, are estimates. Goalie coaches differ on depth and post play, so if yours teaches it another way, go with your coach.</p></footer>
+<footer class="wrap small"><p>Rink, crease and net are drawn to NHL dimensions (6 by 4 ft net, 6 ft crease radius). Best spots follow common coaching guidance, and reach assumes you read the release well and start moving about 0.1 seconds after it. With a pass threat, the best spot moves deeper so the push across is one you can make in time. That idea follows <a href="https://deadspin.com/how-to-play-the-toughest-position-in-sports-1742342331/">Deadspin’s guide to playing goal</a> and <a href="https://www.nhl.com/kraken/news/seattle-kraken-analytics-with-alison-art-of-passing-330693758">NHL.com on cross-slot passes</a>, but the exact distances are this simulator’s own estimates. How far the puck sits from the shooter’s body, and how far your arms reach, are estimates. Goalie coaches differ on depth and post play, so if yours teaches it another way, go with your coach.</p></footer>
 
 <script>
 {
@@ -226,6 +226,11 @@ function postPick(P,pass){const d=hypot(abs(P.x)-3,P.y);
  if(d<14)return{st:'rvh',why:'In this tight, wraps and jam plays stay low. RVH seals the ice and the post.'};
  if(pass)return{st:'rvh',why:'There is a pass option, so RVH is the usual choice: low seal first, then push off the post.'};
  return{st:'vh',why:'It is a long look with no pass option. VH keeps your chest tall and takes away the high short side.'}}
+// A pass threat: how far you can push before the shot, where you would push to, and how much depth to give up so it is reachable.
+// The speeds are estimates, and the result is a guideline.
+const crossT=(P,Q)=>hypot(P.x-Q.x,P.y-Q.y)/75+.25,reachT=(P,Q)=>(crossT(P,Q)-.15)*10;
+const across=(Q,D)=>{const J=ideal(Q);if(J.post)return J;const d=max(1.4,min(J.D,D));return{x:J.x0+J.u.x*d,y:max(.55,J.u.y*d)}};
+function giveBack(I,P,Q){if(Q.y<1.5)return 0;let b=0;for(;b<2.4&&I.D-b>1.4;b+=.05){const d=I.D-b,J=across(Q,d);if(hypot(J.x-I.x0-I.u.x*d,J.y-I.u.y*d)<=reachT(P,Q)*.8)break}return b}
 function ideal(P,o={}){
  const off=atan2(abs(P.x),max(P.y,-.001))*deg;
  if(P.y<.4||off>76){const s=(P.x||-1)>0?1:-1;const a=P.y<.4?s*50/deg:cl(atan2(P.x-s*2.45,P.y-.5),-80/deg,80/deg);
@@ -234,12 +239,13 @@ function ideal(P,o={}){
  let dx=l.x+r.x,dy=l.y+r.y,m=hypot(dx,dy);dx/=m;dy/=m;
  const x0=P.x+dx*(P.y/-dy),dist=hypot(P.x,P.y);
  let D=dist<30?lerp(3,5.6,cl((dist-8)/15,0,1)):lerp(5.6,6.3,cl((dist-30)/20,0,1));
- D=min(D,dist*.42);if(o.pass)D-=1;D*=1-.4*ss(50,80,off);D=max(D,1.4);if(o.D)D=o.D;
- return{x:x0-dx*D,y:max(.55,-dy*D),a:atan2(-dx,-dy),u:{x:-dx,y:-dy},x0,D,post:false}}
+ D=min(D,dist*.42);D*=1-.4*ss(50,80,off);D=max(D,1.4);if(o.D)D=o.D;
+ const back=o.pass?giveBack({D,x0,u:{x:-dx,y:-dy}},P,o.pass):0;D-=back;
+ return{x:x0-dx*D,y:max(.55,-dy*D),a:atan2(-dx,-dy),u:{x:-dx,y:-dy},x0,D,back,post:false}}
 
 function grade(G,P,o={}){
  const I=ideal(P,o),ex=G.x-I.x,ey=G.y-I.y,lat=ex*I.u.y-ey*I.u.x,dep=ex*I.u.x+ey*I.u.y,sq=wrapA(G.a-I.a)*deg;
- const A=cl(100-max(0,abs(lat)-(o.live?.4:.2))*75,0,100),D=cl(100-max(0,abs(dep)-.6)*35,0,100),Q=O.auto||o.live?100:cl(100-max(0,abs(sq)-8)*2.5,0,100);
+ const A=cl(100-max(0,abs(lat)-(o.live?.4:.2))*75,0,100),deep=dep<0&&(I.back>=.4||o.deep)?1.5:.6,D=cl(100-max(0,abs(dep)-deep)*35,0,100),Q=O.auto||o.live?100:cl(100-max(0,abs(sq)-8)*2.5,0,100);
  const pk=I.post?I.ps:null,want=pk?pk.st:o.s||'set',close=hypot(P.x,P.y)<13,feet=pk&&pk.st==='vh'&&o.st==='set',okS=o.st===want||feet||(close&&!I.post&&!onPost(o.st))||(o.live&&I.post),near=pk&&onPost(o.st);
  let T=(O.auto||o.live)?A*.62+D*.38:A*.5+D*.3+Q*.2;if(!okS)T*=near?.9:.8;if(o.moving)T*=.8;
  const gl=O.right?'blocker':'glove',bl=O.right?'glove':'blocker'; // on the goalie's left, right
@@ -249,8 +255,8 @@ function grade(G,P,o={}){
   L.push(['Depth',D>=85,D>=85?'Right on the goal line, where a wraparound or jam play goes.':`You are ${ftin(dep)} too far out. Get back to the goal line and seal it.`]);
  }else{
   L.push(['Angle',A>=85,A>=85?'Your chest is on the line from the puck to the middle of the net.':`You are ${ftin(lat)} too far to your ${lat>0?bl:gl} side, so the ${lat>0?gl:bl} side is open. Move ${lat>0?'left':'right'}.`]);
-  const pl=I.D>7?'well outside the crease':I.D>5?'around the top of the crease':I.D>3.2?'in the middle of the crease':'deep, close to the goal line';
-  L.push(['Depth',D>=85,D>=85?`Good. You want to be ${pl} here.`:dep>0?`You are ${ftin(dep)} too far out. Aim for ${pl}${o.pass?', because the pass is a longer push from out here':', so you can still recover to the posts'}.`:`You are ${ftin(dep)} too deep. Aim for ${pl} to take away more net.`])}
+  const pl=I.D>7?'well outside the crease':I.D>5?'around the top of the crease':I.D>2.9?'in the middle of the crease':'deep, close to the goal line';
+  L.push(['Depth',D>=85,D>=85&&dep<-.6?`${ftin(dep)} deeper than the best spot, which is a fair trade ${o.deep?'after a pass':'with a pass threat'}.`:D>=85?`Good. You want to be ${pl} here${I.back>=.4?`, ${ftin(I.back)} deeper than without the pass threat`:''}.`:dep>0?`You are ${ftin(dep)} too far out. Aim to be ${pl}${o.pass?', because the pass is a longer push from out here':', so you can still recover to the posts'}.`:`You are ${ftin(dep)} too deep. Aim to be ${pl} to take away more net.`])}
  if(!O.auto&&!o.live)L.push(['Square',Q>=85,Q>=85?'Hips and shoulders face the puck.':`You are turned ${round(abs(sq))}° to your ${sq>0?'right':'left'} of the puck. Point your chest at it.`]);
  if(o.moving)L.push(['Set',false,'You were still moving at the release. That opens the five-hole and slows your hands. Leave earlier, then stop.']);
  else if(o.live)L.push(['Set',true,'Your feet were still at the release.']);
@@ -411,11 +417,11 @@ function caption(eye){const c=S.cov;let t='';
  if($('cap').textContent!==t)$('cap').textContent=t}
 const onSpot=(P,st)=>{const I=ideal(P);return[I,world(shape(st,false,I.x>0?1:-1),I,K())]};
 function versus(P){const o={};for(const st of['rvh','vh'])o[st]=coverage(P,onSpot(P,st)[1],shotOpts(P,ideal(P),null,false));return o}
-function labPanel(){const o={st:S.st,pass:!!S.pass},g=grade(S.G,S.P,o);let h=gradeHTML(g,verdict(g.T));
+function labPanel(){const o={st:S.st,pass:S.pass},g=grade(S.G,S.P,o);let h=gradeHTML(g,verdict(g.T));
  if(g.I.post&&S.cov){const c=versus(S.P);h=h.replace('</ul>',`<li><b>Compare</b><span>Sealed at the best spot, RVH blocks ${c.rvh.b}% of the net and VH blocks ${c.vh.b}%.${abs(c.rvh.b-c.vh.b)<4?' That is close to even, so choose by what comes next.':''}</span></li></ul>`)}
  if(!g.I.post&&S.P.y>1.5){const B=skater(S.P,S.rel),J=ideal(B),u=g.I.u,off=(J.x-g.I.x)*u.y-(J.y-g.I.y)*u.x,n=hypot(B.x-S.P.x,B.y-S.P.y);h=h.replace('</ul>',`<li><b>Puck</b><span>It is ${ftin(n)} from the shooter’s chest. ${abs(off)<.12?'Body and puck give almost the same line here.':`Line up on the body instead and you would be ${ftin(off)} too far to your ${(off>0)!==O.right?'blocker':'glove'} side.`}</span></li></ul>`)}
  if(Object.values(O.hands).some(Boolean)&&!onPost(S.st)&&S.cov){const c=coverage(S.P,world(shape(S.st,false,0,NOH),S.G,K()),shotOpts(S.P,S.G,S.screen,false)),d=(S.cov.b+S.cov.r)-(c.b+c.r);h=h.replace('</ul>',`<li class="${d<-1?'bad':''}"><b>Hands</b><span>Blocked or in reach: ${S.cov.b+S.cov.r}% with your hands here, ${c.b+c.r}% with neutral hands.${O.hands.bz>.3?' A high blocker also lifts your stick off the ice.':''}</span></li></ul>`)}
- if(S.pass){const J=ideal(S.pass),d=hypot(J.x-S.G.x,J.y-S.G.y),t=hypot(S.pass.x-S.P.x,S.pass.y-S.P.y)/75+.25,ok=d<=(t-.15)*10;h=h.replace('</ul>',`<li class="${ok?'':'bad'}"><b>Pass</b><span>If it goes across, you have ${ftin(d)} to travel in about ${t.toFixed(1)} s. ${ok?'You can get there from this depth.':'That is too far. Starting deeper shortens the push.'}</span></li></ul>`)}
+ if(S.pass){const J=across(S.pass,g.I.post?9:g.dep+g.I.D),d=hypot(J.x-S.G.x,J.y-S.G.y),t=crossT(S.P,S.pass),ok=d<=reachT(S.P,S.pass);h=h.replace('</ul>',`<li class="${ok?'':'bad'}"><b>Pass</b><span>If it goes across, you have ${ftin(d)} to travel in about ${t.toFixed(1)} s. ${ok?'You can get there from this depth.':g.I.post||g.dep<.3?'That is a hard push from anywhere, so leave as soon as the pass does.':'That is too far. Starting deeper shortens the push.'}</span></li></ul>`)}
  if(S.screen&&shotOpts(S.P,S.G,S.screen).blind)h=h.replace('</ul>','<li class="bad"><b>Sight</b><span>The screen hides the release, which costs you reaction time. Lean to look around it, then get back on the line.</span></li></ul>');
  if($('labgrade').innerHTML!==h)$('labgrade').innerHTML=h;$('undo').disabled=!hist.length}
 
@@ -445,13 +451,13 @@ $('hpre').onclick=e=>{const b=e.target.closest('button');if(b){snap();quiet();se
 function placeUI(){$('place').setAttribute('aria-pressed',S.place);$('hbox').hidden=!S.place;$('view').classList.toggle('place',S.place)}
 $('place').onclick=()=>{S.place=!S.place;if(S.place){O.eye='puck';quiet();if(onPost(S.st)){snap();S.st='set';syncChecks();keep()}}ui()};
 let glide=null;
-$('best').onclick=()=>{snap();quiet();const I=ideal(S.P,{pass:!!S.pass});S.st=I.post?I.ps.st:'set';glide={from:{...S.G},to:{x:I.x,y:I.y,a:I.a},t:calm?1:0};syncChecks()};
+$('best').onclick=()=>{snap();quiet();const I=ideal(S.P,{pass:S.pass});S.st=I.post?I.ps.st:'set';glide={from:{...S.G},to:{x:I.x,y:I.y,a:I.a},t:calm?1:0};syncChecks()};
 $('undo').onclick=()=>{if(!hist.length)return;quiet();{const{hands,...q}=JSON.parse(hist.pop());Object.assign(S,q);O.hands=hands||{};S.rel=REL[S.rk]}syncChecks();refit();keep()};
 $('pass').onchange=e=>{snap();quiet();S.pass=e.target.checked?{x:-sign(S.P.x||-1)*max(10,min(24,abs(S.P.x))),y:cl(S.P.y-3,10,40)}:null;passUI();refit();keep()};
 $('send').onclick=()=>{if(!S.pass||passing)return;if(glide){S.G={...glide.to};glide=null}snap();quiet();const from={...S.P},to={...S.pass};
  S.P={...to};S.pass=from;keep();S.P={...from};S.pass=to;S.others=[{...from}];S.hideShooter=true;passing={from,to,t:calm?1:0,T:hypot(to.x-from.x,to.y-from.y)/47}}; // 65% of the pass speed in game-speed live shots
 function stepPass(dt){const q=passing;q.t=min(1,q.t+dt/max(.15,q.T));S.P={x:lerp(q.from.x,q.to.x,q.t),y:lerp(q.from.y,q.to.y,q.t)};face();
- if(q.t>=1){endPass();keep();const I=ideal(S.P,{pass:true}),d=hypot(I.x-S.G.x,I.y-S.G.y);$('labmsg').textContent=d<.75?'The puck is across and you are still in a good spot.':`The puck is across. Your best spot is now ${ftin(d)} away. Move there, or take a shot from here to see what the pass opened up.`}}
+ if(q.t>=1){endPass();keep();const I=ideal(S.P,{pass:S.pass}),d=hypot(I.x-S.G.x,I.y-S.G.y);$('labmsg').textContent=d<.75?'The puck is across and you are still in a good spot.':`The puck is across. Your best spot is now ${ftin(d)} away. Move there, or take a shot from here to see what the pass opened up.`}}
 $('screen').onchange=e=>{snap();quiet();const I=ideal(S.P);S.screen=e.target.checked?{x:I.x+I.u.x*6,y:max(4,I.y+I.u.y*6)}:null;refit();keep()};
 const setShooter=(hand,rk)=>{snap();quiet();const B=skater(S.P,S.rel),M=S.pass&&skater(S.pass,S.rel);S.hand=hand;S.rk=rk;S.rel=REL[rk];S.P=puckFor(B,S.rel,hand);clampP(S.P);if(M){S.pass=puckFor(M,S.rel,hand);clampP(S.pass)}face();syncChecks();keep();dirty=true};
 $('hand').onclick=e=>{const b=e.target.closest('button');if(b&&!anim)setShooter(b.dataset.h,S.rk)};
@@ -476,7 +482,7 @@ const DR=[
  [-17,15,'Bottom of the circle','The angle opens with each stride. Move with the puck in small shuffles.'],
  [-5,18,'Into the slot','Arrive in the middle before the shooter does.']]],
 ['Cross-ice one-timer',[
- [-22,20,'Left dot, seam open','A pass is coming. Give up a little depth so the push across is short.','set',{pass:[22,18]}],
+ [-22,20,'Left dot, seam open','A pass is coming. Give up some depth so the push across is short.','set',{pass:[22,18]}],
  [22,18,'Pass lands on the right dot','Turn your head first, then push on a straight line to the new spot.'],
  [20,27,'Seam open from the right','Again, respect the shot but keep the pass in reach.','set',{pass:[-20,22]}],
  [-20,22,'One-timer, left side','Beat the pass, then stop. A still goalie on the line beats a sliding one.']]],
@@ -526,7 +532,7 @@ function dStep(first){const d=DR[O.drill][1],s=d[D.i],o=s[4]||{};D.done=D.end=fa
 $('check').onclick=()=>{const d=DR[O.drill][1],s=d[D.i],o=s[4]||{};
  if(D.end){D.i=0;dStep(true);return}
  if(D.done){D.i++;dStep();return}
- const g=grade(S.G,S.P,{st:S.st,s:s[3],pass:!!o.pass,D:o.D});D.sc.push(g.T);D.done=true;S.help=true;S.ghost={...g.I,s:s[3]};$('dn').textContent=s[5];
+ const g=grade(S.G,S.P,{st:S.st,s:s[3],pass:S.pass,D:o.D});D.sc.push(g.T);D.done=true;S.help=true;S.ghost={...g.I,s:s[3]};$('dn').textContent=s[5];
  $('dgrade').innerHTML=gradeHTML(g,verdict(g.T));
  if(D.i===d.length-1){D.end=true;const a=round(D.sc.reduce((x,y)=>x+y,0)/D.sc.length),b=O.best[O.drill],rec=b==null||a>b;if(rec)O.best[O.drill]=a;save();drillNames();$('drill').value=O.drill;
   const w=D.sc.indexOf(min(...D.sc));$('dgrade').insertAdjacentHTML('afterbegin',`<div class="head"><div class="num score">${a}</div><div><h2>Drill finished</h2><p class="small">Average of ${D.sc.length} spots${rec&&b!=null?', a new best':''}. ${D.sc[w]<90?'Weakest spot: '+d[w][2].toLowerCase()+' ('+D.sc[w]+').':'Every spot was on the money.'}</p></div></div>`);$('check').textContent='Run it again'}
@@ -543,7 +549,7 @@ const PLAYS={
  wing:['Rush down the wing',m=>({p:[m*R(24,32),62],s:[['carry',[m*R(22,27),38],1.1],['carry',[m*R(17,23),R(20,27)],.8]],v:R(70,85)})],
  one:['Cross-ice one-timer',m=>({p:[m*22,R(18,25)],s:[['hold',R(.7,1.5)],['pass',[-m*R(18,23),R(17,24)]],['hold',R(.3,.55)]],v:R(75,90)})],
  brk:['Breakaway',m=>({p:[m*4,62],s:[['carry',[m*2,34],1.2],['carry',[0,18],.8],['carry',[m*R(3,6),R(9,13)],.5]],v:R(45,65)})],
- two:['2-on-1',m=>random()<.5?{p:[m*20,60],m2:[-m*13,R(17,22)],s:[['carry',[m*19,36],1.1],['carry',[m*17,R(21,26)],.75]],v:R(70,85)}:{p:[m*20,60],s:[['carry',[m*19,36],1.1],['carry',[m*17,25],.7],['pass',[-m*R(9,14),R(13,18)]],['hold',R(.15,.35)]],v:R(65,80)}],
+ two:['2-on-1',m=>random()<.5?{p:[m*20,60],m2:[-m*13,R(17,22)],s:[['carry',[m*19,36],1.1],['carry',[m*17,R(21,26)],.75]],v:R(70,85)}:{p:[m*20,60],s:[['carry',[m*19,36],1.1],['carry',[m*17,25],.7],['pass',[-m*R(9,14),R(13,18)]],['hold',R(.35,.55)]],v:R(65,80)}],
  pt:['Point shot, traffic',m=>({p:[m*26,54],scr:[m*-1.5,12],s:[['hold',R(.4,.9)],['pass',[-m*R(8,18),57]],['hold',R(.35,.7)]],v:R(80,95)})],
  low:['Corner to slot',m=>({p:[m*36,4],s:[['hold',R(.6,1.2)],['pass',[-m*R(0,7),R(17,23)]],['hold',R(.4,.65)]],v:R(60,75)})],
  back:['From behind the net',m=>({p:[m*7,-6],s:[['carry',[-m*6,-6.5],1.2],['hold',R(.2,.5)],['pass',[-m*R(4,11),R(12,18)]],['hold',R(.4,.65)]],v:R(60,75)})]};
@@ -557,7 +563,7 @@ function begin(same){quiet();if(!same||!L.play){const ks=Object.keys(PLAYS),k=O.
  const p=L.play;S.hand=p.hand;S.rel=REL.mid;S.P={x:p.p[0],y:p.p[1]};S.screen=p.scr?{x:p.scr[0],y:p.scr[1]}:null;S.pass=null;S.ghost=null;S.help=false;S.st='set';S.moving=false;
  // everyone who will touch the puck is on the ice from the start
  S.others=p.s.filter(q=>q[0]==='pass').map(q=>({x:q[1][0],y:q[1][1]}));if(p.m2)S.others.push({x:p.m2[0],y:p.m2[1]});
- const I=ideal(S.P);S.G={x:I.x,y:I.y,a:I.a};L.tx=I.x;L.ty=I.y;L.vx=L.vy=0;L.upAt=null;L.i=-1;L.t=0;L.ph='play';L.from={...S.P};L.dur=.7;
+ L.cross=null;const I=ideal(S.P,{pass:S.others[0]});S.G={x:I.x,y:I.y,a:I.a};L.tx=I.x;L.ty=I.y;L.vx=L.vy=0;L.upAt=null;L.i=-1;L.t=0;L.ph='play';L.from={...S.P};L.dur=.7;
  $('lgrade').innerHTML=`<p><b>${PLAYS[p.k][0]}.</b> Get on the line early, then stop.</p>`;$('again').disabled=true;$('start').disabled=true;document.body.classList.add('play');
  refit([[S.P.x,S.P.y],...p.s.filter(q=>q[1].length).map(q=>q[1]),...(p.m2?[p.m2]:[])]);syncChecks();ui();$('rink').focus({preventScroll:true});if(innerWidth<=640)document.querySelector('.eye').scrollIntoView({block:'start',behavior:calm?'auto':'smooth'})}
 function stepLive(dt){dt*=+O.pace;const p=L.play,G=S.G;L.clock+=dt;if(L.upAt!=null&&L.clock>=L.upAt){L.upAt=null;if(S.st==='fly')stance('set')}
@@ -569,7 +575,7 @@ function stepLive(dt){dt*=+O.pace;const p=L.play,G=S.G;L.clock+=dt;if(L.upAt!=nu
  S.hideShooter=!!q&&q[0]==='pass';
  if(k>=1){L.i++;L.t=0;L.from={...S.P};const n=p.s[L.i];if(q&&q[0]==='pass')S.others=S.others.filter(o=>hypot(o.x-S.P.x,o.y-S.P.y)>.5);
   if(!n){release();return}
-  if(n[0]==='pass')S.others.push({...S.P});
+  if(n[0]==='pass'){S.others.push({...S.P});L.cross={P:{...S.P},Q:{x:n[1][0],y:n[1][1]},G:{...G}}}
   L.dur=n[0]==='hold'?n[1]:n[0]==='carry'||n[0]==='pull'?n[2]:hypot(n[1][0]-S.P.x,n[1][1]-S.P.y)/72}}
 function plan(a){const ta=max(0,hypot(S.P.x-S.G.x,S.P.y-S.G.y)-.6)/a.o.fps;a.k=a.dropAt==null?0:cl((ta-a.dropAt)/DROP,0,1);a.arr=mix(L.rel,L.flyPose,a.k);
  a.r=resolve(S.P,world(a.arr,S.G,K()),a.T,a.o);a.end=a.r.k?a.r.d/a.r.nd:1.12;a.tEnd=a.end*a.r.nd/a.o.fps;S.lunge=a.r.k===1?{n:a.r.n,v:a.r.v,p:0}:null}
@@ -577,10 +583,13 @@ const goDown=()=>{L.upAt=null;if(L.ph==='play'){if(S.st!=='fly')stance('fly')}el
 const goUp=()=>{if(L.ph==='play'&&S.st==='fly')L.upAt=L.clock+.35};
 function release(){S.hideShooter=false;L.ph='flight';setPose(true);W=bodyNow();const o=shotOpts(S.P,S.G,S.screen,S.moving,L.play.v),cov=coverage(S.P,W,o),early=S.st==='fly'&&hypot(S.P.x,S.P.y)>=13,T=aim(cov,early?.9:.35),mv=S.moving; // shooters wait out a goalie who is already down
  
- S.help=true;S.cov=cov;S.frozen=cov;shoot(T,L.play.v,o,r=>{L.ph='result';const a=L.shot;S.pose=a.arr;S.frozen=S.cov=coverage(S.P,world(a.arr,S.G,K()),o);const g=grade(S.G,S.P,{live:true,st:S.st,moving:mv,pass:!!L.play.m2});if(r.k)O.sv++;else O.gl++;O.ps+=g.T;save();tally();S.fly=null;S.shots=[{...T,goal:!r.k}];S.ghost={...g.I,s:'set'};
-  $('lgrade').innerHTML=`<h2 style="font-size:32px;color:${r.k?'var(--blue)':'var(--redtext)'}">${outcome(r,T)}</h2>`+gradeHTML(g,r.k?g.T>=75?'Good process, good result':'You got away with one':g.T>=80?'Good position. Sometimes they just beat you':verdict(g.T))+dropNote(a,r,T,early)+pullNote()+(o.blind?'<p>The screen hid the release. Move your head to find the puck.</p>':'');
+ S.help=true;S.cov=cov;S.frozen=cov;shoot(T,L.play.v,o,r=>{L.ph='result';const a=L.shot;S.pose=a.arr;S.frozen=S.cov=coverage(S.P,world(a.arr,S.G,K()),o);const g=grade(S.G,S.P,{live:true,st:S.st,moving:mv,pass:L.play.m2&&{x:L.play.m2[0],y:L.play.m2[1]},deep:!!L.cross});if(r.k)O.sv++;else O.gl++;O.ps+=g.T;save();tally();S.fly=null;S.shots=[{...T,goal:!r.k}];S.ghost={...g.I,s:'set'};
+  $('lgrade').innerHTML=`<h2 style="font-size:32px;color:${r.k?'var(--blue)':'var(--redtext)'}">${outcome(r,T)}</h2>`+gradeHTML(g,r.k?g.T>=75?'Good process, good result':'You got away with one':g.T>=80?'Good position. Sometimes they just beat you':verdict(g.T))+crossNote()+dropNote(a,r,T,early)+pullNote()+(o.blind?'<p>The screen hid the release. Move your head to find the puck.</p>':'');
   $('start').disabled=$('again').disabled=false;$('start').textContent='Next play';document.body.classList.remove('play');ui();dirty=true});
  L.shot=anim;Object.assign(anim,{o,dropAt:O.autofly&&S.st==='set'&&T.z<2.3?.11:null});L.rel=S.pose;L.flyPose=shape('fly',false,0);plan(anim)}
+function crossNote(){if(!L.cross)return'';const{P,Q,G}=L.cross,I=ideal(P,{pass:Q}),push=d=>{const J=across(Q,d);return hypot(J.x-(d===D?G.x:I.x),J.y-(d===D?G.y:I.y))},D=I.post?9:(G.x-I.x)*I.u.x+(G.y-I.y)*I.u.y+I.D,n=push(D);
+ if(I.post)return`<p>When the pass left, you had ${ftin(n)} to push to the new shot line.</p>`;const b=push(I.D),far=D-I.D;
+ return`<p>You were ${ftin(D)} out from the net when the pass left, so you had ${ftin(n)} to push. ${far>.6&&n-b>.3?`Starting ${ftin(far)} deeper would have cut it to ${ftin(b)}.`:far<-1.5?'That is deeper than you needed, so a shot instead of the pass would have seen more net.':'That is about the right depth for this pass.'}</p>`}
 function pullNote(){const p=L.play;if(p.rk==='mid')return'';const A=ideal({x:p.from[0],y:p.from[1]}),I=ideal(S.P);if(I.post||A.post)return'';const d=abs((A.x-I.x)*I.u.y-(A.y-I.y)*I.u.x);return`<p>The shooter ${p.rk==='far'?'pushed the puck out wide':'pulled the puck in close'} just before the shot, which moved your best spot ${ftin(d)} sideways.</p>`}
 // only comment on the drop when it mattered
 function dropNote(a,r,T,early){const low=T.z<1.7;if(early&&!r.k)return'<p>You were already down, so the shooter had time to pick the opening. Wait for the release, then drop.</p>';if(a.byHand)return`<p>You went down ${a.dropAt.toFixed(2)} s after the release, and were ${round(a.k*100)}% of the way down when the puck arrived.</p>`;
