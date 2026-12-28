@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Goalie positioning simulator</title>
-<meta name="claude:search" content="An interactive ice hockey goaltender simulator. Drag the goalie and puck on an overhead rink and see the net from the puck's eye, with open net in red. Includes a free positioning lab with butterfly, RVH and VH stances, scored positioning drills, live timed shots and a comparison of RVH and VH post play using NHL shot data. White ice, blue and red rink look. Also called a goalie trainer or angle trainer.">
+<meta name="claude:search" content="An interactive ice hockey goaltender simulator. Drag the goalie and puck on an overhead rink and see the net from the puck's eye, with open net in red. Includes a free positioning lab with butterfly, RVH and VH stances, adjustable glove, blocker and elbows, a left or right shooter with close or far release, scored positioning drills, live timed shots and a comparison of RVH and VH post play using NHL shot data. White ice, blue and red rink look. Also called a goalie trainer or angle trainer.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira:wght@400;500;600&display=swap">
 <style>
@@ -53,6 +53,7 @@ ul.g li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;border-to
 ul.g b{color:var(--blue)}ul.g .bad b{color:var(--redtext)}
 #dots{display:flex;gap:5px}#dots i{flex:1;height:8px;border-radius:4px;background:var(--line)}#dots .on{background:var(--reach)}#dots .done{background:var(--fill)}
 .panel{display:grid;gap:14px}
+.two{gap:12px 20px;align-items:end}.two .small{margin-bottom:6px}#place{justify-self:start}.hs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px}#view.place{cursor:grab}
 .live #stance [data-s=fly]{display:none}
 #drop{min-height:64px;font-size:20px;font-weight:600;background:var(--reach);border-color:var(--reach);color:#101820;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#drop.down{background:var(--fill);border-color:var(--fill);color:#fff}
 [hidden]{display:none!important}
@@ -89,6 +90,8 @@ footer p{max-width:75ch}
  <div id="p-lab2" class="panel">
   <div><div class="small" style="margin-bottom:6px">Load a situation</div><div class="row" id="presets"></div></div>
   <div class="row"><label class="c"><input type="checkbox" id="pass">Pass option</label><label class="c"><input type="checkbox" id="screen">Screen in front</label></div>
+  <div class="row two"><div><div class="small">Shooter</div><div class="seg" id="hand"><button data-h="L">Left shot</button><button data-h="R">Right shot</button></div></div>
+  <div><div class="small">Release</div><div class="seg" id="rel"><button data-r="close">Close</button><button data-r="mid">Normal</button><button data-r="far">Far</button></div></div></div>
  </div>
  <div id="ctl" class="panel">
   <div class="row"><label class="f">Shot speed <b id="spdv"></b><input type="range" id="spd" min="35" max="100" step="5"></label>
@@ -101,6 +104,9 @@ footer p{max-width:75ch}
  <div class="eye"><canvas id="view" role="img" aria-label="The net as the puck sees it, or the shooter as you see them"></canvas><div id="cap"></div></div>
  <div class="cov panel">
   <div class="seg" id="eye"><button data-e="puck">Puck’s eye</button><button data-e="goalie">Your eye</button></div>
+  <button id="place" aria-pressed="false">Place my hands</button>
+  <div id="hbox" class="panel" hidden><p class="small">Drag the yellow dots in the picture, or use the sliders. Your hand position carries into drills and live shots, in the set stance and butterfly.</p>
+  <div class="row" id="hpre"></div><div class="hs" id="hs"></div></div>
   <div id="covbox" class="panel"><div id="bar"><i id="b1" style="background:#2a62c9"></i><i id="b2" style="background:var(--reach)"></i><i id="b3" style="background:var(--red)"></i></div>
   <div class="key"><span style="border-color:#2a62c9"><b id="k1"></b>of the net blocked</span><span style="border-color:var(--reach)"><b id="k2"></b>you can reach in time</span><span style="border-color:var(--red)"><b id="k3"></b>open</span></div></div>
  </div>
@@ -121,6 +127,7 @@ footer p{max-width:75ch}
 
  <section class="panel" id="p-live" hidden>
   <div class="row"><label class="f">Play<select id="playsel"></select></label><label class="f">Pace<select id="pace"><option value="0.4">Learning, 40%</option><option value="0.65">Practice, 65%</option><option value="1">Game speed</option></select></label></div>
+  <div class="row"><label class="f">Shooter<select id="shoots"><option value="mix">Mix</option><option value="L">Left shot</option><option value="R">Right shot</option></select></label><label class="f">Release<select id="release"><option value="mix">Mix</option><option value="close">Close to the body</option><option value="mid">Normal</option><option value="far">Far from the body</option></select></label></div>
   <div class="row"><button class="go" id="start">Start the play</button><button id="again" disabled>Same play again</button><button id="clear">Reset tally</button></div>
   <label class="c"><input type="checkbox" id="autofly">Drop me into the butterfly on low shots</label>
   <div class="key"><span style="border-color:#2a62c9"><b id="t1"></b>saves</span><span style="border-color:var(--red)"><b id="t2"></b>goals</span><span style="border-color:var(--line)"><b id="t3"></b>average position</span></div>
@@ -136,7 +143,7 @@ footer p{max-width:75ch}
 <div class="pairs" id="posts"></div>
 <p class="small" style="max-width:80ch;margin-top:26px">NHL figures: counted for this page from about 968,000 shots on goal, 2010–11 to 2022–23, using public play-by-play from <a href="https://github.com/danmorse314/hockeyR-data">hockeyR-data</a> by danmorse314. Empty nets and shootouts are left out. “Second shot” means the same team got another shot on goal within 2 seconds. Which stance to use is coaching guidance, not something these numbers prove.</p>
 <p class="small" style="max-width:80ch;margin-top:12px">Guidance drawn from <a href="https://members.thecoachessite.com/article/rvh-vs-overlap-whats-better">The Coaches Site</a>, <a href="https://www.goaliemonkey.com/learn/performing-the-reverse-vertical-horizontal">GoalieMonkey</a>, the <a href="https://cdn1.sportngin.com/attachments/document/cbea-3028700/Goaltending_Program_Book.pdf">Goaltending Program Book</a> (PDF), <a href="https://www.nhl.com/news/rvh-goalie-technique-under-microscope-318463586">NHL.com</a> and <a href="https://www.pensburgh.com/2021/5/13/22433968/tristan-jarry-vs-semyon-varlamov-penguins-islanders-series-preview">PensBurgh</a>. These were used through search excerpts, not read in full, and none of the authors have reviewed this page.</p></div></section>
-<footer class="wrap small"><p>Rink, crease and net are drawn to NHL dimensions (6 by 4 ft net, 6 ft crease radius). Best spots follow common coaching guidance, and reach assumes you read the release well and start moving about 0.1 seconds after it. Goalie coaches differ on depth and post play, so if yours teaches it another way, go with your coach.</p></footer>
+<footer class="wrap small"><p>Rink, crease and net are drawn to NHL dimensions (6 by 4 ft net, 6 ft crease radius). Best spots follow common coaching guidance, and reach assumes you read the release well and start moving about 0.1 seconds after it. How far the puck sits from the shooter’s body, and how far your arms reach, are estimates. Goalie coaches differ on depth and post play, so if yours teaches it another way, go with your coach.</p></footer>
 
 <script>
 {
@@ -148,7 +155,7 @@ const ftin=f=>{f=abs(f);return f<1.5?round(f*12)+' in.':f.toFixed(1)+' ft'};
 
 /* ---------- state ---------- */
 // Feet. x: along the goal line (goalie's left is negative), y: out from the goal line, z: up.
-const DEF={mode:'lab',eye:'puck',spd:75,hgt:70,auto:true,right:false,pace:'0.65',autofly:true,playsel:'mix',drill:0,best:{},sv:0,gl:0,ps:0,
+const DEF={mode:'lab',eye:'puck',spd:75,hgt:70,auto:true,right:false,hands:{},shoots:'mix',release:'mix',pace:'0.65',autofly:true,playsel:'mix',drill:0,best:{},sv:0,gl:0,ps:0,
  lab:{P:{x:-20,y:26},G:{x:-1.2,y:2.8,a:-.68},st:'set',pass:null,screen:null}};
 let O=structuredClone(DEF);
 const KEY='goalie-sim-1';
@@ -157,13 +164,14 @@ const load=d=>{if(d&&d.lab&&d.lab.P&&d.lab.G)O={...O,...d}};
 try{load(JSON.parse(localStorage.getItem(KEY)))}catch{}
 load(self.claude?.hot?.data);if(O.lab.st==='post')O.lab.st='rvh';self.claude?.hot?.snapshot?.(()=>O);
 // S is what is on the rink now, in whichever mode
-const S={P:{x:0,y:30},G:{x:0,y:4,a:0},st:'set',moving:false,pass:null,screen:null,others:[],pose:null,shots:[],fly:null,lunge:null,ghost:null,help:true,zoom:false,V:null,VT:null,cov:null};
+const REL0=[1.5,2.7];
+const S={P:{x:0,y:30},G:{x:0,y:4,a:0},st:'set',moving:false,pass:null,screen:null,others:[],pose:null,shots:[],hand:'R',rk:'mid',rel:REL0,place:false,fly:null,lunge:null,ghost:null,help:true,zoom:false,V:null,VT:null,cov:null};
 let dirty=true;
 
 /* ---------- bodies: every part is a tapered capsule [r,f,z,rad, r,f,z,rad] ---------- */
 const POSE={
- set:{thigh:[-.55,.1,2.5,.5,.55,.1,2.5,.5],torso:[0,.05,2.7,.8,0,.1,3.5,.9],shoulder:[-.75,.1,3.85,.38,.75,.1,3.85,.38],padL:[-.62,.35,2.5,.42,-1.12,.2,.44,.46],padR:[.62,.35,2.5,.42,1.12,.2,.44,.46],armL:[-.95,.2,3.75,.33,-1.45,.6,2.95,.3],armR:[.95,.2,3.75,.33,1.45,.6,2.95,.3],head:[0,.3,4.5,.4,0,.3,4.78,.38],paddle:[1.35,.9,2,.12,.5,1.2,.25,.15],blade:[.5,1.2,.17,.16,-.45,1.3,.17,.16],glove:[-1.72,.85,2.72,.46,-1.6,.85,3.02,.42],blocker:[1.6,.85,2.25,.34,1.64,.85,3.1,.34]},
- fly:{thigh:[-.5,.1,1.15,.5,.5,.1,1.15,.5],torso:[0,.05,1.6,.85,0,.1,2.4,.9],shoulder:[-.75,.1,2.75,.38,.75,.1,2.75,.38],padL:[-.5,.4,.46,.44,-2.25,.15,.46,.46],padR:[.5,.4,.46,.44,2.25,.15,.46,.46],armL:[-.95,.2,2.6,.33,-1.42,.6,2,.3],armR:[.95,.2,2.6,.33,1.42,.6,2,.3],head:[0,.3,3.4,.4,0,.3,3.68,.38],paddle:[1.35,.9,1.1,.12,.5,1.2,.22,.15],blade:[.5,1.2,.17,.16,-.45,1.3,.17,.16],glove:[-1.75,.85,1.8,.46,-1.66,.85,2.1,.42],blocker:[1.62,.85,1.2,.34,1.64,.85,2.02,.34]},
+ set:{thigh:[-.55,.1,2.5,.5,.55,.1,2.5,.5],torso:[0,.05,2.7,.8,0,.1,3.5,.9],shoulder:[-.75,.1,3.85,.38,.75,.1,3.85,.38],padL:[-.62,.35,2.5,.42,-1.12,.2,.44,.46],padR:[.62,.35,2.5,.42,1.12,.2,.44,.46],armL:[-.95,.2,3.75,.33,-1.45,.6,2.95,.3],armR:[.95,.2,3.75,.33,1.45,.6,2.95,.3],head:[0,.3,4.5,.4,0,.3,4.78,.38],paddle:[1.35,.9,2,.12,.5,1.2,.25,.15],blade:[.5,1.2,.17,.16,-.45,1.3,.17,.16],glove:[-1.62,1,2.68,.46,-1.52,1,2.98,.42],blocker:[1.5,1,2.2,.34,1.54,1,3.05,.34]},
+ fly:{thigh:[-.5,.1,1.15,.5,.5,.1,1.15,.5],torso:[0,.05,1.6,.85,0,.1,2.4,.9],shoulder:[-.75,.1,2.75,.38,.75,.1,2.75,.38],padL:[-.5,.4,.46,.44,-2.25,.15,.46,.46],padR:[.5,.4,.46,.44,2.25,.15,.46,.46],armL:[-.95,.2,2.6,.33,-1.42,.6,2,.3],armR:[.95,.2,2.6,.33,1.42,.6,2,.3],head:[0,.3,3.4,.4,0,.3,3.68,.38],paddle:[1.35,.9,1.1,.12,.5,1.2,.22,.15],blade:[.5,1.2,.17,.16,-.45,1.3,.17,.16],glove:[-1.65,1,1.8,.46,-1.56,1,2.1,.42],blocker:[1.52,1,1.2,.34,1.55,1,2.02,.34]},
  move:{thigh:[-.6,.1,2.3,.5,.6,.1,2.3,.5],torso:[0,.05,2.6,.8,.1,.1,3.3,.88],shoulder:[-.7,.1,3.7,.38,.8,.1,3.6,.38],padL:[-.75,.35,2.3,.42,-1.75,.1,.44,.46],padR:[.75,.35,2.3,.42,1.3,.1,.44,.46],armL:[-.95,.2,3.6,.33,-1.1,.5,2.45,.3],armR:[.95,.2,3.5,.33,1.15,.5,2.4,.3],head:[0,.3,4.3,.4,0,.3,4.58,.38],paddle:[1.4,.8,1.9,.12,1,1.1,.3,.15],blade:[1,1.1,.2,.16,.1,1.2,.2,.16],glove:[-1.15,.7,2.1,.46,-1.1,.7,2.4,.42],blocker:[1.2,.7,1.7,.34,1.2,.7,2.5,.34]},
  // post stances, drawn for the left post and mirrored for the right
  // RVH: post-side pad flat on the ice, far leg up, body leaning on the post
@@ -171,20 +179,38 @@ const POSE={
  // VH: post-side pad upright against the post, far pad flat, chest tall
  vh:{thigh:[-.5,.1,2.05,.5,.35,.1,1.35,.5],torso:[-.15,.05,2.1,.82,-.15,.1,3.05,.9],shoulder:[-.8,.1,3.55,.38,.65,.1,3.55,.38],padL:[-.6,.35,2.3,.42,-.6,.2,.44,.46],padR:[.2,.35,.46,.44,1.85,.15,.46,.46],armL:[-.9,.2,3.4,.33,-1.05,.5,2.7,.3],armR:[.85,.2,3.4,.33,1.25,.6,2.55,.3],head:[-.15,.3,4.15,.4,-.15,.3,4.43,.38],paddle:[1.15,.9,1.8,.12,.6,1.2,.25,.15],blade:[.6,1.2,.17,.16,-.3,1.3,.17,.16],glove:[-1.1,.6,2.4,.46,-1.05,.6,2.7,.42],blocker:[1.4,.8,1.85,.34,1.4,.8,2.65,.34]}};
 const SKATER={legL:[-.45,-.2,2.6,.42,-.6,-.3,.35,.24],legR:[.45,.1,2.6,.42,.6,.5,.35,.24],torso:[0,0,2.9,.62,0,.3,4.3,.68],shoulder:[-.6,.3,4.5,.36,.6,.3,4.5,.36],armL:[-.75,.4,4.4,.3,-.1,1.4,3.4,.2],armR:[.75,.4,4.4,.3,.6,1.6,2.7,.2],stick:[-.1,1.3,3.5,.06,.75,2.9,.15,.06],blade:[.7,2.9,.12,.09,1.2,3.1,.12,.09],head:[0,.5,5.25,.36,0,.5,5.5,.36]};
-const REACH={glove:[9,1.1],blocker:[8,.9],padL:[9,.8],padR:[9,.8],blade:[8,.4],shoulder:[3,.35],torso:[3,.3],thigh:[3,.3],armL:[4,.4],armR:[4,.4]};
-const NAME={glove:'glove',blocker:'blocker',padL:'pad',padR:'pad',blade:'stick',paddle:'stick',shoulder:'shoulder',torso:'chest',thigh:'body',armL:'arm',armR:'arm',head:'mask'};
+// where the blade is, measured from the shooter's body: [to the forehand side, out in front]
+const REL={close:[1,1.45],mid:[1.5,2.7],far:[3.2,2.3]};
+function skPose(hand,rel){const[r,f]=rel,o={...SKATER},T=[-.1+r*.12,1.15,3.35],B=[r-.2,f-.08,.15],m=t=>T.map((v,i)=>v+(B[i]-v)*t),lo=m(.36);
+ o.stick=[...T,.06,...B,.06];o.blade=[r-.25,f-.1,.12,.09,r+.2,f+.04,.12,.09];o.armL=[-.75,.4,4.4,.3,...T,.2];o.armR=[.75,.4,4.4,.3,...lo,.2];
+ if(hand==='L')for(const k in o)o[k]=flip(o[k]);return o}
+const REACH={glove:[9,1.1],blocker:[8,.9],padL:[9,.8],padR:[9,.8],blade:[8,.4],shoulder:[3,.35],torso:[3,.3],thigh:[3,.3],armL:[4,.4],armR:[4,.4],upL:[3,.3],upR:[3,.3]};
+const NAME={glove:'glove',blocker:'blocker',padL:'pad',padR:'pad',blade:'stick',paddle:'stick',shoulder:'shoulder',torso:'chest',thigh:'body',armL:'arm',armR:'arm',upL:'arm',upR:'arm',head:'mask'};
 const onPost=st=>st==='rvh'||st==='vh';
 const poseOf=(st,moving)=>POSE[st==='set'&&moving?'move':st];
 const flip=a=>[-a[0],a[1],a[2],a[3],-a[4],a[5],a[6],a[7]];
-function shape(st,moving,side){ // final local pose with hand and post side applied
+function base(st,moving,side){ // final local pose with hand and post side applied
  const p=poseOf(st,moving),o={};
  for(const k in p)o[k]=p[k].slice();
  if(onPost(st)&&side>0){ // on the right post the flat pad mirrors; gloves stay on their own hand
   o.thigh=flip(p.thigh);o.torso=flip(p.torso);o.shoulder=flip(p.shoulder);o.head=flip(p.head);o.padR=flip(p.padL);o.padL=flip(p.padR);
   o.glove=flip(p.blocker);o.glove[3]=.46;o.glove[7]=.42;o.blocker=flip(p.glove);o.blocker[3]=o.blocker[7]=.34;o.armL=flip(p.armR);o.armR=flip(p.armL);o.paddle=[1,.9,1.5,.12,.3,1.2,.25,.15];o.blade=[.3,1.2,.17,.16,-.65,1.3,.17,.16]}
- if(O.right){const q=side?shape2(st,moving,side):o;for(const k in q)o[k]=flip(q[k]);const t=o.padL;o.padL=o.padR;o.padR=t;const u=o.armL;o.armL=o.armR;o.armR=u}
+ if(O.right){const q=side?base2(st,moving,side):o;for(const k in q)o[k]=flip(q[k]);const t=o.padL;o.padL=o.padR;o.padR=t;const u=o.armL;o.armL=o.armR;o.armR=u}
  return o}
-function shape2(st,moving,side){const r=O.right;O.right=false;const o=shape(st,moving,onPost(st)?-side:side);O.right=r;return o}
+function base2(st,moving,side){const r=O.right;O.right=false;const o=base(st,moving,onPost(st)?-side:side);O.right=r;return o}
+// Arms: upper arm and forearm with fixed lengths. The hand sets the reach, the elbow swings between tucked and flared.
+const UP=1.08,FO=1.02,ELB=35,NOH={};
+const HANDS={'Neutral':{},'High':{gz:.45,bz:.4},'Low':{gz:-.5,bz:-.45},'Tight':{gx:-.4,bx:-.35,ge:-30,be:-30},'Out in front':{gf:.4,bf:.4}};
+const elbowAt=(sh,w,s,deg0)=>{const d=[w[0]-sh[0],w[1]-sh[1],w[2]-sh[2]],D=hypot(...d)||.01,u=d.map(v=>v/D),a=(UP*UP-FO*FO+D*D)/(2*D),h=sqrt(max(0,UP*UP-a*a)),t=deg0/57.3,q=[s*sin(t),-.25,-cos(t)],k=q[0]*u[0]+q[1]*u[1]+q[2]*u[2],n=q.map((v,i)=>v-k*u[i]),N=hypot(...n)||1;return sh.map((v,i)=>v+u[i]*a+n[i]/N*h)};
+function shape(st,moving,side,H=O.hands){const o=base(st,moving,side),free=!onPost(st);
+ for(const[n,k]of[['glove','g'],['blocker','b']]){const a=o[n],s=a[0]+a[4]<0?-1:1,c=o.shoulder,i=c[0]*s>0?0:4,sh=[c[i],c[i+1],c[i+2]];
+  if(free)for(const j of[0,4]){a[j]=s*max(.55,s*a[j]+(H[k+'x']||0));a[j+1]+=H[k+'f']||0;a[j+2]=max(a[j+3],a[j+2]+(H[k+'z']||0))}
+  const w=[(a[0]+a[4])/2,(a[1]+a[5])/2-.25,(a[2]+a[6])/2],D=hypot(w[0]-sh[0],w[1]-sh[1],w[2]-sh[2]),L=UP+FO-.04;
+  if(D>L){const f=L/D;for(let q=0;q<3;q++){const m=(sh[q]+(w[q]-sh[q])*f)-w[q];a[q]+=m;a[q+4]+=m;w[q]+=m}}
+  const e=elbowAt(sh,w,s,ELB+(free?H[k+'e']||0:0)),K0=s<0?'L':'R';o['up'+K0]=[...sh,.35,...e,.29];o['arm'+K0]=[...e,.29,...w,.25];
+  // the paddle hangs from the blocker, so a high blocker lifts the blade off the ice
+  if(k==='b'&&free){const l=o.paddle;l[0]=a[0]-s*.25;l[1]=a[1]+.05;l[2]=max(.3,a[2]-.25);const up=max(0,hypot(l[0]-l[4],l[1]-l[5],l[2]-l[6])-2.15);if(up){l[6]+=up;o.blade[2]+=up;o.blade[6]+=up}}}
+ return o}
 function world(pose,G,k){const s=sin(G.a),c=cos(G.a),o={};
  for(const n in pose){const a=pose[n],q=[];for(let i=0;i<8;i+=4){const r=a[i]*k,f=a[i+1]*k;q.push({x:G.x+c*r+s*f,y:G.y-s*r+c*f,z:a[i+2]*k,R:a[i+3]*k})}o[n]=q}
  return o}
@@ -253,7 +279,7 @@ function coverage(P,W,o){if(P.y<.4)return null;
   cols.push(op/NZ)}
  const N=NX*NZ,g=O.right?['blocker','glove']:['glove','blocker'],nm={c0:'the five-hole',c1:'over your shoulders',l0:'low '+g[0]+' side',r0:'low '+g[1]+' side',l1:'high '+g[0]+' side',r1:'high '+g[1]+' side'};
  const z=Object.entries(zone).sort((a,b)=>b[1]-a[1])[0],b=round(100*n[2]/N),r=round(100*n[1]/N);
- return{b,r,o:100-b-r,map,cols,gap:z&&z[1]/N>.01?nm[z[0]]:null,at:q=>nm[q],nm}}
+ return{b,r:min(r,100-b),o:max(0,100-b-r),map,cols,gap:z&&z[1]/N>.01?nm[z[0]]:null,at:q=>nm[q],nm}}
 function resolve(P,W,T,o){const C=puckCam(P),F=flat(C,W),t=tc(C,T.x,0,T.z);const r=test(F,t[0]/t[1],t[2]/t[1],t[1],T.z,o);r.nd=t[1];
  if(r.k===1){const a=r.du*r.d,b=r.dv*r.d;r.v={x:C.c*a,y:-C.s*a,z:b}}return r}
 function aim(cov,sharp=.6){const op=[];for(let i=0;i<cov.map.length;i++)if(cov.map[i]===0)op.push(i);
@@ -271,7 +297,7 @@ for(const s of[-1,1]){for(const a of[-1,1])for(const h of[-1.5,1.5])LINES.push([
 const SPOTS=[[-22,20],[22,20],[-22,69],[22,69]];
 function tcap(c,x1,y1,r1,x2,y2,r2){const d=hypot(x2-x1,y2-y1);c.beginPath();if(d<=abs(r1-r2)+1e-6){r1>r2?c.arc(x1,y1,r1,0,7):c.arc(x2,y2,r2,0,7);return}
  const a=atan2(y2-y1,x2-x1),b=acos((r1-r2)/d);c.arc(x1,y1,r1,a+b,a-b+2*PI);c.arc(x2,y2,r2,a-b,a+b);c.closePath()}
-const GCOL={thigh:'#12305f',torso:'#1f58bd',shoulder:'#2a68d6',padL:'#f6f8fa',padR:'#f6f8fa',armL:'#1f58bd',armR:'#1f58bd',head:'#f6f8fa',paddle:'#e3c48d',blade:'#e3c48d',glove:'#f6f8fa',blocker:'#f6f8fa'};
+const GCOL={thigh:'#12305f',torso:'#1f58bd',shoulder:'#2a68d6',padL:'#f6f8fa',padR:'#f6f8fa',armL:'#2a68d6',armR:'#2a68d6',upL:'#1f58bd',upR:'#1f58bd',head:'#f6f8fa',paddle:'#e3c48d',blade:'#e3c48d',glove:'#f6f8fa',blocker:'#f6f8fa'};
 const SCOL={legL:'#1b1f26',legR:'#1b1f26',torso:'#a51126',shoulder:'#c21a31',armL:'#a51126',armR:'#a51126',stick:'#2b2f36',blade:'#14171c',head:'#f3f5f7'};
 function part(c,n,p,col,top){const{x1,y1,r1,x2,y2,r2}=p;
  tcap(c,x1,y1,r1,x2,y2,r2);c.fillStyle=col[n];c.fill();
@@ -306,20 +332,23 @@ function net3(c,C,cov){
 function body3(c,C,W,col,al=1){const o=[];for(const n in W){const q=W[n].map(e=>{const t=tc(C,e.x,e.y,e.z);return t[1]<.35?null:{x:C.cx+C.f*t[0]/t[1],y:C.cy-C.f*t[2]/t[1],r:C.f*e.R/t[1],d:t[1]}});if(q[0]&&q[1])o.push({n,d:(q[0].d+q[1].d)/2,p:{x1:q[0].x,y1:q[0].y,r1:q[0].r,x2:q[1].x,y2:q[1].y,r2:q[1].r}})}
  o.sort((a,b)=>b.d-a.d);c.save();c.globalAlpha=al;for(const q of o)part(c,q.n,q.p,col);c.restore()}
 function puck3(c,C,p,mn=2.5){const t=tc(C,p.x,p.y,p.z);if(t[1]<.3)return;const x=C.cx+C.f*t[0]/t[1],y=C.cy-C.f*t[2]/t[1],r=max(mn,.13*C.f/t[1]);c.fillStyle='#0b0d11';c.strokeStyle='#fff';c.lineWidth=1.2;c.beginPath();c.ellipse(x,y,r,r*.55,0,0,7);c.fill();c.stroke()}
-function skater(P,face){let a=face;if(a===undefined)a=P.y<1.5?(P.x>0?-PI/2:PI/2):atan2(-P.x,-P.y);const s=sin(a),k=cos(a),r=.95,f=3.05;return{x:P.x-k*r-s*f,y:P.y+s*r-k*f,a}}
+const faceNet=P=>P.y<1.5?(P.x>0?-PI/2:PI/2):atan2(-P.x,-P.y);
+function skater(P,rel=REL.mid,hand=S.hand){const a=faceNet(P),s=sin(a),k=cos(a),r=rel[0]*(hand==='L'?-1:1),f=rel[1];return{x:P.x-k*r-s*f,y:P.y+s*r-k*f,a,pose:skPose(hand,rel)}}
+// the puck for a body that stays where it is
+function puckFor(B,rel,hand){const r=rel[0]*(hand==='L'?-1:1);let a=B.a,P;for(let i=0;i<8;i++){P={x:B.x+cos(a)*r+sin(a)*rel[1],y:B.y-sin(a)*r+cos(a)*rel[1]};a=faceNet(P)}return P}
 function drawPuckEye(c,w,h,o){const{P,W,cov}=o,yaw=atan2(-P.x,-P.y),C=cam(P.x,P.y,.12,yaw);
  let lo=1e9,hi=-1e9,tp=0,bt=0;const add=(x,y,z,R=0)=>{const t=tc(C,x,y,z);if(t[1]<.4)return;lo=min(lo,(t[0]-R)/t[1]);hi=max(hi,(t[0]+R)/t[1]);tp=max(tp,(t[2]+R)/t[1]);bt=min(bt,-.12/t[1])};
  for(const x of[-3.2,3.2]){add(x,0,0);add(x,0,4.2)}for(const n of['head','glove','blocker','padL','padR'])for(const e of W[n])add(e.x,e.y,e.z,e.R);
- const f=min(w*.88/(hi-lo),h*(o.mini?.84:.74)/(tp-bt));C.f=f;C.cx=w/2-f*(hi+lo)/2;C.cy=h*.93+f*bt;
+ if(o.hold){C.f=o.hold.f;C.cx=o.hold.cx;C.cy=o.hold.cy}const f=o.hold?C.f:min(w*.88/(hi-lo),h*(o.mini?.84:.74)/(tp-bt));if(!o.hold){C.f=f;C.cx=w/2-f*(hi+lo)/2;C.cy=h*.93+f*bt}
  arena(c,C,w,h);const behind=P.y<0;if(behind)body3(c,C,W,GCOL);net3(c,C,cov);if(o.fly&&o.flyBack)puck3(c,C,o.fly);if(!behind)body3(c,C,W,GCOL);
  if(o.screen)body3(c,C,world(SKATER,{...o.screen,a:atan2(P.x-o.screen.x,P.y-o.screen.y)},1),SCOL,.4);
  for(const s of o.shots||[]){const t=tc(C,s.x,0,s.z),x=C.cx+f*t[0]/t[1],y=C.cy-f*t[2]/t[1],r=max(4,.125*f/t[1]);c.beginPath();c.arc(x,y,r,0,7);if(s.goal){c.fillStyle='#0b0d11';c.fill();c.strokeStyle='#fff'}else{c.fillStyle='rgba(255,255,255,.85)';c.fill();c.strokeStyle='#0a3f9c'}c.lineWidth=2;c.stroke()}
  if(o.fly&&!o.flyBack)puck3(c,C,o.fly);return C}
 function drawGoalieEye(c,w,h){const G=S.G,P=S.P,e=S.pose.head,z=(e[2]+.15)*K(),yaw=P.y<.4?atan2(P.x-G.x,P.y-G.y):G.a,C=cam(G.x+sin(G.a)*.4,G.y+cos(G.a)*.4,z,yaw,w*.8,w/2,h*.36);
  C.cap=9;arena(c,C,w,h);if(P.y<.4)net3(c,C,null);
- const men=S.others.map(p=>({...skater(p)}));if(!S.hideShooter)men.push(skater(S.P));if(S.pass)men.push(skater(S.pass));if(S.screen)men.push({...S.screen,a:atan2(P.x-S.screen.x,P.y-S.screen.y)});
+ const men=S.others.map(p=>({...skater(p)}));if(!S.hideShooter)men.push(skater(S.P,S.rel));if(S.pass)men.push(skater(S.pass));if(S.screen)men.push({...S.screen,a:atan2(P.x-S.screen.x,P.y-S.screen.y)});
  men.sort((a,b)=>hypot(b.x-C.x,b.y-C.y)-hypot(a.x-C.x,a.y-C.y));const pd=S.fly||{...P,z:.08};let done=false;
- for(const m of men){if(!done&&hypot(m.x-C.x,m.y-C.y)<hypot(pd.x-C.x,pd.y-C.y)){puck3(c,C,pd,3.5);done=true}body3(c,C,world(SKATER,m,1),SCOL)}
+ for(const m of men){if(!done&&hypot(m.x-C.x,m.y-C.y)<hypot(pd.x-C.x,pd.y-C.y)){puck3(c,C,pd,3.5);done=true}body3(c,C,world(m.pose||SKATER,m,1),SCOL)}
  if(!done)puck3(c,C,pd,3.5)}
 
 /* overhead */
@@ -348,7 +377,7 @@ function drawRink(W){const[c,w,h]=setup($('rink'));if(!w)return;const s=S.V.s,pt
  pth([[-3.1,0],[-2.8,-3.2],[2.8,-3.2],[3.1,0]]);c.strokeStyle='#c01a30';c.lineWidth=max(2,s*.16);c.stroke();
  for(const x of[-3.08,3.08]){c.beginPath();c.arc(X(x),Y(0),max(2.5,.14*s),0,7);c.fillStyle='#c01a30';c.fill()}
  if(S.ghost){const I=S.ghost,g=world(shape(I.post?I.ps.st:I.s||'set',false,I.x>0?1:-1),I,K());c.save();c.globalAlpha=.45;top(c,g,GCOL);c.restore();c.beginPath();c.arc(X(I.x),Y(I.y),max(16,2.4*s),0,7);c.strokeStyle='#0a3f9c';c.lineWidth=2.5;c.setLineDash([6,5]);c.stroke();c.setLineDash([])}
- const kk=cl(11/s,1,1.7);for(const p of[...S.others,...(S.hideShooter?[]:[P]),S.pass].filter(Boolean)){const b=skater(p);top(c,world(SKATER,b,1),SCOL,kk,p)}
+ const kk=cl(11/s,1,1.7);for(const p of[...S.others,...(S.hideShooter?[]:[P]),S.pass].filter(Boolean)){const b=skater(p,p===P?S.rel:REL.mid);top(c,world(b.pose,b,1),SCOL,kk,p)}
  if(S.screen){const a=atan2(P.x-S.screen.x,P.y-S.screen.y);top(c,world(SKATER,{...S.screen,a},1),SCOL,kk,S.screen)}
  top(c,W,GCOL);
  if(!O.auto&&O.mode!=='live'){const H=handle();c.beginPath();c.moveTo(X(S.G.x),Y(S.G.y));c.lineTo(H.px,H.py);c.strokeStyle='#0a3f9c';c.lineWidth=3;c.stroke();c.beginPath();c.arc(H.px,H.py,10,0,7);c.fillStyle='#ffc82e';c.fill();c.stroke()}
@@ -375,12 +404,14 @@ function showCov(){const c=S.cov,hide=(O.mode==='drills'&&!D.done)||(O.mode==='l
 function caption(eye){const c=S.cov;let t='';
  if(eye==='goalie')t=O.mode==='drills'&&!D.done?DR[O.drill][1][D.i][2]+'. Line yourself up, then check your position.':'Your eye: find the puck, not the player.';
  else if(!c)t='No direct shot from here. Seal the post low and look for the pass out front.';
- else t=c.gap?`The puck sees most room ${c.gap.startsWith('over')?c.gap:c.gap==='the five-hole'?'at the five-hole':c.gap}.`+(O.mode==='lab'?' Tap the net to shoot there.':''):'Nothing open that you can’t reach in time.';
+ else t=c.gap?`The puck sees most room ${c.gap.startsWith('over')?c.gap:c.gap==='the five-hole'?'at the five-hole':c.gap}.`+(O.mode==='lab'&&!S.place?' Tap the net to shoot there.':''):'Nothing open that you can’t reach in time.';
  if($('cap').textContent!==t)$('cap').textContent=t}
 const onSpot=(P,st)=>{const I=ideal(P);return[I,world(shape(st,false,I.x>0?1:-1),I,K())]};
 function versus(P){const o={};for(const st of['rvh','vh'])o[st]=coverage(P,onSpot(P,st)[1],shotOpts(P,ideal(P),null,false));return o}
 function labPanel(){const o={st:S.st,pass:!!S.pass},g=grade(S.G,S.P,o);let h=gradeHTML(g,verdict(g.T));
  if(g.I.post&&S.cov){const c=versus(S.P);h=h.replace('</ul>',`<li><b>Compare</b><span>Sealed at the best spot, RVH blocks ${c.rvh.b}% of the net and VH blocks ${c.vh.b}%.${abs(c.rvh.b-c.vh.b)<4?' That is close to even, so choose by what comes next.':''}</span></li></ul>`)}
+ if(!g.I.post&&S.P.y>1.5){const B=skater(S.P,S.rel),J=ideal(B),u=g.I.u,off=(J.x-g.I.x)*u.y-(J.y-g.I.y)*u.x,n=hypot(B.x-S.P.x,B.y-S.P.y);h=h.replace('</ul>',`<li><b>Puck</b><span>It is ${ftin(n)} from the shooter’s chest. ${abs(off)<.12?'Body and puck give almost the same line here.':`Line up on the body instead and you would be ${ftin(off)} too far to your ${(off>0)!==O.right?'blocker':'glove'} side.`}</span></li></ul>`)}
+ if(Object.values(O.hands).some(Boolean)&&!onPost(S.st)&&S.cov){const c=coverage(S.P,world(shape(S.st,false,0,NOH),S.G,K()),shotOpts(S.P,S.G,S.screen,false)),d=(S.cov.b+S.cov.r)-(c.b+c.r);h=h.replace('</ul>',`<li class="${d<-1?'bad':''}"><b>Hands</b><span>Blocked or in reach: ${S.cov.b+S.cov.r}% with your hands here, ${c.b+c.r}% with neutral hands.${O.hands.bz>.3?' A high blocker also lifts your stick off the ice.':''}</span></li></ul>`)}
  if(S.pass){const J=ideal(S.pass),d=hypot(J.x-S.G.x,J.y-S.G.y),t=hypot(S.pass.x-S.P.x,S.pass.y-S.P.y)/75+.25,ok=d<=(t-.15)*10;h=h.replace('</ul>',`<li class="${ok?'':'bad'}"><b>Pass</b><span>If it goes across, you have ${ftin(d)} to travel in about ${t.toFixed(1)} s. ${ok?'You can get there from this depth.':'That is too far. Starting deeper shortens the push.'}</span></li></ul>`)}
  if(S.screen&&shotOpts(S.P,S.G,S.screen).blind)h=h.replace('</ul>','<li class="bad"><b>Sight</b><span>The screen hides the release, which costs you reaction time. Lean to look around it, then get back on the line.</span></li></ul>');
  if($('labgrade').innerHTML!==h)$('labgrade').innerHTML=h;$('undo').disabled=!hist.length}
@@ -389,17 +420,32 @@ function labPanel(){const o={st:S.st,pass:!!S.pass},g=grade(S.G,S.P,o);let h=gra
 const PRE=[['Point shot',{x:-14,y:57}],['Top of circle',{x:-20,y:33}],['Slot',{x:3,y:24}],['Bad angle',{x:-30,y:5}],['2-on-1',{x:-19,y:25},{x:12,y:16}],['Cross-ice pass',{x:-22,y:20},{x:22,y:18}],['Traffic',{x:8,y:55},null,{x:2.4,y:12}],['In tight',{x:5,y:9}],['Jam play',{x:-8,y:1.5}],['Behind the net',{x:-6,y:-6}]];
 $('presets').innerHTML=PRE.map((p,i)=>`<button id="pre${i}" data-i="${i}">${p[0]}</button>`).join('');
 const hist=[];
-const snap=()=>{hist.push(JSON.stringify({P:S.P,G:S.G,st:S.st,pass:S.pass,screen:S.screen}));if(hist.length>40)hist.shift()};
-const keep=()=>{if(O.mode==='lab'){O.lab=JSON.parse(JSON.stringify({P:S.P,G:S.G,st:S.st,pass:S.pass,screen:S.screen}));save()}};
+const snap=()=>{hist.push(JSON.stringify({P:S.P,G:S.G,st:S.st,pass:S.pass,screen:S.screen,hand:S.hand,rk:S.rk,hands:O.hands}));if(hist.length>40)hist.shift()};
+const keep=()=>{if(O.mode==='lab'){O.lab=JSON.parse(JSON.stringify({P:S.P,G:S.G,st:S.st,pass:S.pass,screen:S.screen,hand:S.hand,rk:S.rk}));save()}};
 const quiet=()=>{anim=null;S.fly=null;S.flyBack=false;S.lunge=null;S.shots=[];S.hideShooter=false;$('labmsg').textContent='';dirty=true};
 const face=()=>{if(O.auto||O.mode==='live'){const P=S.P,I=ideal(P);S.G.a=I.post?I.a:atan2(P.x-S.G.x,P.y-S.G.y)}};
-const syncChecks=()=>{$('pass').checked=!!S.pass;$('screen').checked=!!S.screen;for(const b of $('stance').children)b.setAttribute('aria-pressed',b.dataset.s===S.st)};
+const syncChecks=()=>{if(S.place&&onPost(S.st)){S.place=false;placeUI()}$('pass').checked=!!S.pass;$('screen').checked=!!S.screen;for(const b of $('stance').children)b.setAttribute('aria-pressed',b.dataset.s===S.st);for(const b of $('hand').children)b.setAttribute('aria-pressed',b.dataset.h===S.hand);for(const b of $('rel').children)b.setAttribute('aria-pressed',b.dataset.r===S.rk);handUI()};
 $('presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;snap();quiet();const p=PRE[b.dataset.i];S.P={...p[1]};S.pass=p[2]?{...p[2]}:null;S.screen=p[3]?{...p[3]}:null;face();syncChecks();refit();keep()};
+/* hands */
+const HS=[['gz','Glove height',-1,1,.05],['bz','Blocker height',-1,1,.05],['gx','Glove width',-.8,.6,.05],['bx','Blocker width',-.8,.6,.05],['gf','Glove out in front',-.6,.7,.05],['bf','Blocker out in front',-.6,.7,.05],['ge','Glove elbow, tucked to flared',-45,65,5],['be','Blocker elbow, tucked to flared',-45,65,5]];
+$('hs').innerHTML=HS.map(h=>`<label class="f">${h[1]}<input type="range" id="h-${h[0]}" min="${h[2]}" max="${h[3]}" step="${h[4]}"></label>`).join('');
+$('hpre').innerHTML=Object.keys(HANDS).map(k=>`<button data-k="${k}">${k}</button>`).join('');
+const same=(a,b)=>HS.every(h=>abs((a[h[0]]||0)-(b[h[0]]||0))<.01);
+function handUI(){for(const h of HS)$('h-'+h[0]).value=O.hands[h[0]]||0;for(const b of $('hpre').children)b.setAttribute('aria-pressed',same(O.hands,HANDS[b.dataset.k]))}
+const setHands=h=>{O.hands=h;S.shots=[];setPose(true);handUI();save();dirty=true};
+let hSnap=false;
+$('hs').addEventListener('input',e=>{if(!hSnap){snap();hSnap=true}setHands({...O.hands,[e.target.id.slice(2)]:+e.target.value})});$('hs').addEventListener('change',()=>{hSnap=false});
+$('hpre').onclick=e=>{const b=e.target.closest('button');if(b){snap();quiet();setHands({...HANDS[b.dataset.k]})}};
+function placeUI(){$('place').setAttribute('aria-pressed',S.place);$('hbox').hidden=!S.place;$('view').classList.toggle('place',S.place)}
+$('place').onclick=()=>{S.place=!S.place;if(S.place){O.eye='puck';quiet();if(onPost(S.st)){snap();S.st='set';syncChecks();keep()}}ui()};
 let glide=null;
 $('best').onclick=()=>{snap();quiet();const I=ideal(S.P,{pass:!!S.pass});S.st=I.post?I.ps.st:'set';glide={from:{...S.G},to:{x:I.x,y:I.y,a:I.a},t:calm?1:0};syncChecks()};
-$('undo').onclick=()=>{if(!hist.length)return;quiet();Object.assign(S,JSON.parse(hist.pop()));syncChecks();refit();keep()};
+$('undo').onclick=()=>{if(!hist.length)return;quiet();{const{hands,...q}=JSON.parse(hist.pop());Object.assign(S,q);O.hands=hands||{};S.rel=REL[S.rk]}syncChecks();refit();keep()};
 $('pass').onchange=e=>{snap();quiet();S.pass=e.target.checked?{x:-sign(S.P.x||-1)*max(10,min(24,abs(S.P.x))),y:cl(S.P.y-3,10,40)}:null;refit();keep()};
 $('screen').onchange=e=>{snap();quiet();const I=ideal(S.P);S.screen=e.target.checked?{x:I.x+I.u.x*6,y:max(4,I.y+I.u.y*6)}:null;refit();keep()};
+const setShooter=(hand,rk)=>{snap();quiet();const B=skater(S.P,S.rel);S.hand=hand;S.rk=rk;S.rel=REL[rk];S.P=puckFor(B,S.rel,hand);clampP(S.P);face();syncChecks();keep();dirty=true};
+$('hand').onclick=e=>{const b=e.target.closest('button');if(b&&!anim)setShooter(b.dataset.h,S.rk)};
+$('rel').onclick=e=>{const b=e.target.closest('button');if(b&&!anim)setShooter(S.hand,b.dataset.r)};
 const outcome=(r,T)=>r.k?r.k===2?`Save, off your ${NAME[r.n]}. You were already in the way.`:`Save. Your ${NAME[r.n]} got there from ${ftin(r.g)} away.`:`Goal, ${where(T)}.`;
 const labShot=T=>{if(anim||!S.cov)return;quiet();shoot(T,O.spd,shotOpts(S.P,S.G,S.screen,false),r=>{S.shots=[{...T,goal:!r.k}];$('labmsg').textContent=outcome(r,T);S.fly=null;S.lunge=null;dirty=true})};
 const noShot=()=>{$('labmsg').textContent='There is no direct shot from behind the goal line. Move the puck out front.'};
@@ -495,9 +541,10 @@ $('playsel').innerHTML='<option value="mix">Random mix</option>'+Object.entries(
 const DROP=.22,mix=(a,b,k)=>{const o={};for(const n in a)o[n]=a[n].map((v,i)=>lerp(v,b[n][i],k));return o};
 const L={ph:'idle',clock:0,upAt:null,play:null,vx:0,vy:0,tx:0,ty:0,keys:{}};
 const tally=()=>{const n=O.sv+O.gl;$('t1').textContent=O.sv;$('t2').textContent=O.gl;$('t3').textContent=n?round(O.ps/n):'–'};
-function idleLive(){L.ph='idle';quiet();S.P={x:0,y:45};S.G={x:0,y:4.5,a:0};S.st='set';S.pass=S.screen=S.ghost=null;S.others=[];S.help=false;S.moving=false;L.tx=0;L.ty=4.5;document.body.classList.remove('play');syncChecks();refit();ui()}
-function begin(same){quiet();if(!same||!L.play){const ks=Object.keys(PLAYS),k=O.playsel==='mix'?ks[random()*ks.length|0]:O.playsel;L.play={k,...PLAYS[k][1](random()<.5?-1:1)}}
- const p=L.play;S.P={x:p.p[0],y:p.p[1]};S.screen=p.scr?{x:p.scr[0],y:p.scr[1]}:null;S.pass=null;S.ghost=null;S.help=false;S.st='set';S.moving=false;
+function idleLive(){L.ph='idle';S.rel=REL.mid;quiet();S.P={x:0,y:45};S.G={x:0,y:4.5,a:0};S.st='set';S.pass=S.screen=S.ghost=null;S.others=[];S.help=false;S.moving=false;L.tx=0;L.ty=4.5;document.body.classList.remove('play');syncChecks();refit();ui()}
+function begin(same){quiet();if(!same||!L.play){const ks=Object.keys(PLAYS),k=O.playsel==='mix'?ks[random()*ks.length|0]:O.playsel;const q=PLAYS[k][1](random()<.5?-1:1),hand=O.shoots==='mix'?(random()<.6?'L':'R'):O.shoots,rk=O.release==='mix'?['close','mid','mid','far'][random()*4|0]:O.release;L.play={k,hand,rk,...q};
+  if(rk!=='mid'){let e=q.p;for(const g of q.s)if(g[1].length)e=g[1];const B=skater({x:e[0],y:e[1]},REL.mid,hand),T=puckFor(B,REL[rk],hand);L.play.s=[...q.s,['pull',[T.x,T.y],.28]];L.play.from=e}}
+ const p=L.play;S.hand=p.hand;S.rel=REL.mid;S.P={x:p.p[0],y:p.p[1]};S.screen=p.scr?{x:p.scr[0],y:p.scr[1]}:null;S.pass=null;S.ghost=null;S.help=false;S.st='set';S.moving=false;
  // everyone who will touch the puck is on the ice from the start
  S.others=p.s.filter(q=>q[0]==='pass').map(q=>({x:q[1][0],y:q[1][1]}));if(p.m2)S.others.push({x:p.m2[0],y:p.m2[1]});
  const I=ideal(S.P);S.G={x:I.x,y:I.y,a:I.a};L.tx=I.x;L.ty=I.y;L.vx=L.vy=0;L.upAt=null;L.i=-1;L.t=0;L.ph='play';L.from={...S.P};L.dur=.7;
@@ -508,12 +555,12 @@ function stepLive(dt){dt*=+O.pace;const p=L.play,G=S.G;L.clock+=dt;if(L.upAt!=nu
  const dx=L.tx-G.x,dy=L.ty-G.y,d=hypot(dx,dy),mx=S.st==='fly'?6:10.5,want=min(mx,d*9),wx=d?dx/d*want:0,wy=d?dy/d*want:0,a=42*dt,ex=wx-L.vx,ey=wy-L.vy,e=hypot(ex,ey);if(e>a){L.vx+=ex/e*a;L.vy+=ey/e*a}else{L.vx=wx;L.vy=wy}
  G.x=cl(G.x+L.vx*dt,-9,9);G.y=cl(G.y+L.vy*dt,.55,15);const sp=hypot(L.vx,L.vy);S.moving=sp>2.2;
  const I=ideal(S.P),ta=I.post?I.a:atan2(S.P.x-G.x,S.P.y-G.y),da=wrapA(ta-G.a);G.a+=cl(da,-5*dt,5*dt);
- L.t+=dt;const k=min(1,L.t/L.dur),q=p.s[L.i];if(q&&q[0]!=='hold'){S.P.x=lerp(L.from.x,q[1][0],k);S.P.y=lerp(L.from.y,q[1][1],k)}
+ L.t+=dt;const k=min(1,L.t/L.dur),q=p.s[L.i];if(q&&q[0]!=='hold'){S.P.x=lerp(L.from.x,q[1][0],k);S.P.y=lerp(L.from.y,q[1][1],k);if(q[0]==='pull')S.rel=REL.mid.map((v,i)=>lerp(v,REL[p.rk][i],k))}
  S.hideShooter=!!q&&q[0]==='pass';
  if(k>=1){L.i++;L.t=0;L.from={...S.P};const n=p.s[L.i];if(q&&q[0]==='pass')S.others=S.others.filter(o=>hypot(o.x-S.P.x,o.y-S.P.y)>.5);
   if(!n){release();return}
   if(n[0]==='pass')S.others.push({...S.P});
-  L.dur=n[0]==='hold'?n[1]:n[0]==='carry'?n[2]:hypot(n[1][0]-S.P.x,n[1][1]-S.P.y)/72}}
+  L.dur=n[0]==='hold'?n[1]:n[0]==='carry'||n[0]==='pull'?n[2]:hypot(n[1][0]-S.P.x,n[1][1]-S.P.y)/72}}
 function plan(a){const ta=max(0,hypot(S.P.x-S.G.x,S.P.y-S.G.y)-.6)/a.o.fps;a.k=a.dropAt==null?0:cl((ta-a.dropAt)/DROP,0,1);a.arr=mix(L.rel,L.flyPose,a.k);
  a.r=resolve(S.P,world(a.arr,S.G,K()),a.T,a.o);a.end=a.r.k?a.r.d/a.r.nd:1.12;a.tEnd=a.end*a.r.nd/a.o.fps;S.lunge=a.r.k===1?{n:a.r.n,v:a.r.v,p:0}:null}
 const goDown=()=>{L.upAt=null;if(L.ph==='play'){if(S.st!=='fly')stance('fly')}else if(L.ph==='flight'&&anim&&anim.dropAt==null&&S.st==='set'&&anim.t<anim.tEnd){anim.dropAt=anim.t;anim.byHand=true;plan(anim)}};
@@ -521,14 +568,16 @@ const goUp=()=>{if(L.ph==='play'&&S.st==='fly')L.upAt=L.clock+.35};
 function release(){S.hideShooter=false;L.ph='flight';setPose(true);W=bodyNow();const o=shotOpts(S.P,S.G,S.screen,S.moving,L.play.v),cov=coverage(S.P,W,o),early=S.st==='fly'&&hypot(S.P.x,S.P.y)>=13,T=aim(cov,early?.9:.35),mv=S.moving; // shooters wait out a goalie who is already down
  
  S.help=true;S.cov=cov;S.frozen=cov;shoot(T,L.play.v,o,r=>{L.ph='result';const a=L.shot;S.pose=a.arr;S.frozen=S.cov=coverage(S.P,world(a.arr,S.G,K()),o);const g=grade(S.G,S.P,{live:true,st:S.st,moving:mv,pass:!!L.play.m2});if(r.k)O.sv++;else O.gl++;O.ps+=g.T;save();tally();S.fly=null;S.shots=[{...T,goal:!r.k}];S.ghost={...g.I,s:'set'};
-  $('lgrade').innerHTML=`<h2 style="font-size:32px;color:${r.k?'var(--blue)':'var(--redtext)'}">${outcome(r,T)}</h2>`+gradeHTML(g,r.k?g.T>=75?'Good process, good result':'You got away with one':g.T>=80?'Good position. Sometimes they just beat you':verdict(g.T))+dropNote(a,r,T,early)+(o.blind?'<p>The screen hid the release. Move your head to find the puck.</p>':'');
+  $('lgrade').innerHTML=`<h2 style="font-size:32px;color:${r.k?'var(--blue)':'var(--redtext)'}">${outcome(r,T)}</h2>`+gradeHTML(g,r.k?g.T>=75?'Good process, good result':'You got away with one':g.T>=80?'Good position. Sometimes they just beat you':verdict(g.T))+dropNote(a,r,T,early)+pullNote()+(o.blind?'<p>The screen hid the release. Move your head to find the puck.</p>':'');
   $('start').disabled=$('again').disabled=false;$('start').textContent='Next play';document.body.classList.remove('play');ui();dirty=true});
  L.shot=anim;Object.assign(anim,{o,dropAt:O.autofly&&S.st==='set'&&T.z<2.3?.11:null});L.rel=S.pose;L.flyPose=shape('fly',false,0);plan(anim)}
+function pullNote(){const p=L.play;if(p.rk==='mid')return'';const A=ideal({x:p.from[0],y:p.from[1]}),I=ideal(S.P);if(I.post||A.post)return'';const d=abs((A.x-I.x)*I.u.y-(A.y-I.y)*I.u.x);return`<p>The shooter ${p.rk==='far'?'pushed the puck out wide':'pulled the puck in close'} just before the shot, which moved your best spot ${ftin(d)} sideways.</p>`}
 // only comment on the drop when it mattered
 function dropNote(a,r,T,early){const low=T.z<1.7;if(early&&!r.k)return'<p>You were already down, so the shooter had time to pick the opening. Wait for the release, then drop.</p>';if(a.byHand)return`<p>You went down ${a.dropAt.toFixed(2)} s after the release, and were ${round(a.k*100)}% of the way down when the puck arrived.</p>`;
  if(!O.autofly&&a.dropAt==null&&S.st==='set'&&low&&!r.k)return'<p>That one was low and you stayed up. Hit B or the Butterfly button as the shot leaves the stick.</p>';return''}
 $('start').onclick=()=>begin();$('again').onclick=()=>begin(true);
 $('clear').onclick=()=>{O.sv=O.gl=O.ps=0;save();tally()};
+for(const k of['shoots','release'])$(k).onchange=e=>{O[k]=e.target.value;save()};
 $('playsel').onchange=e=>{O.playsel=e.target.value;save()};$('pace').onchange=e=>{O.pace=e.target.value;save()};
 
 /* ---------- shared UI ---------- */
@@ -536,15 +585,16 @@ const db0=$('drop');
 const eyeNow=()=>O.mode==='drills'&&!D.done?'goalie':O.mode==='live'?(L.ph==='result'?(S.eyeR||'puck'):'goalie'):O.eye;
 function ui(){for(const b of $('modes').children)b.setAttribute('aria-selected',b.dataset.m===O.mode);for(const m of['lab','drills','live'])$('p-'+m).hidden=m!==O.mode;
  const e=eyeNow(),lock=(O.mode==='drills'&&!D.done)||(O.mode==='live'&&L.ph!=='result');for(const b of $('eye').children){b.setAttribute('aria-pressed',b.dataset.e===e);b.disabled=lock&&b.dataset.e==='puck'}
- $('undo').hidden=$('p-lab2').hidden=O.mode!=='lab';$('spdv').textContent=O.spd+' mph';$('hgtv').textContent=`${O.hgt/12|0} ft ${O.hgt%12} in`;$('spd').value=O.spd;$('hgt').value=O.hgt;$('auto').checked=O.auto;$('right').checked=O.right;$('auto').parentNode.hidden=O.mode==='live';$('spd').parentNode.hidden=O.mode==='live';
+ $('undo').hidden=$('p-lab2').hidden=$('place').hidden=O.mode!=='lab';placeUI();$('shoots').value=O.shoots;$('release').value=O.release;$('spdv').textContent=O.spd+' mph';$('hgtv').textContent=`${O.hgt/12|0} ft ${O.hgt%12} in`;$('spd').value=O.spd;$('hgt').value=O.hgt;$('auto').checked=O.auto;$('right').checked=O.right;$('auto').parentNode.hidden=O.mode==='live';$('spd').parentNode.hidden=O.mode==='live';
  $('pace').value=O.pace;$('autofly').checked=O.autofly;db0.hidden=O.mode!=='live';document.body.classList.toggle('live',O.mode==='live');$('playsel').value=O.playsel;$('drill').value=O.drill;$('zoom').setAttribute('aria-pressed',S.zoom);dirty=true}
 function mode(m){O.mode=m;save();quiet();glide=null;document.body.classList.remove('play');S.others=[];S.ghost=null;S.moving=false;S.frozen=null;
- if(m==='lab'){const l=JSON.parse(JSON.stringify(O.lab));Object.assign(S,l);S.help=true;L.ph='idle';syncChecks();refit();ui()}
- else if(m==='drills'){L.ph='idle';D.i=0;dStep(true)}else{idleLive();$('start').disabled=false;$('start').textContent='Start the play';$('again').disabled=true;tally()}}
+ S.hand='R';S.rk='mid';if(m!=='lab')S.place=false;
+ if(m==='lab'){const l=JSON.parse(JSON.stringify(O.lab));Object.assign(S,l);S.rel=REL[S.rk]||(S.rk='mid',REL.mid);S.help=true;L.ph='idle';syncChecks();refit();ui()}
+ else if(m==='drills'){S.rel=REL.mid;L.ph='idle';D.i=0;dStep(true)}else{idleLive();$('start').disabled=false;$('start').textContent='Start the play';$('again').disabled=true;tally()}}
 const go=m=>{mode(m);try{history.replaceState(null,'','#'+m)}catch{}};
 $('modes').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.m)};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['lab','drills','live'].includes(h)&&h!==O.mode)mode(h)});
-$('eye').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(O.mode==='live')S.eyeR=b.dataset.e;else O.eye=b.dataset.e;save();ui()};
+$('eye').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(O.mode==='live')S.eyeR=b.dataset.e;else{O.eye=b.dataset.e;if(O.eye!=='puck')S.place=false}save();ui()};
 const stance=s=>{if(L.ph==='flight'){if(s==='fly')goDown();return}if(O.mode==='lab'){snap();quiet()}S.st=s;syncChecks();keep();dirty=true};
 $('stance').onclick=e=>{const b=e.target.closest('button');if(b&&!(O.mode==='drills'&&D.done)&&!(O.mode==='live'&&L.ph==='result'))stance(b.dataset.s)};
 $('zoom').onclick=()=>{S.zoom=!S.zoom;ui();refit()};
@@ -575,7 +625,18 @@ addEventListener('keydown',e=>{if(typing(e))return;const ar=e.key.startsWith('Ar
  if(ar&&free()&&document.activeElement===rk){e.preventDefault();if(O.mode==='lab'&&!e.repeat){snap();quiet()}const s=e.shiftKey?.5:1/6;S.G.x+=e.key==='ArrowRight'?s:e.key==='ArrowLeft'?-s:0;S.G.y+=e.key==='ArrowUp'?s:e.key==='ArrowDown'?-s:0;clampG();face();keep();dirty=true}});
 addEventListener('keyup',e=>{delete L.keys[e.key];if(O.mode==='live'&&(e.code==='Space'||e.key.toLowerCase()==='b'))goUp()});
 addEventListener('blur',()=>{L.keys={}});
-$('view').addEventListener('click',e=>{if(O.mode!=='lab'||eyeNow()!=='puck'||!S.cov||!S.C)return;const r=$('view').getBoundingClientRect(),u=(e.clientX-r.left-S.C.cx)/S.C.f,v=-(e.clientY-r.top-S.C.cy)/S.C.f,C=S.C;
+const grips=()=>{const C=S.C;if(!C||!S.place||O.mode!=='lab'||eyeNow()!=='puck'||onPost(S.st)||anim)return[];const pr=(n,x,y,z)=>{const t=tc(C,x,y,z);return t[1]<.3?null:{n,x:C.cx+C.f*t[0]/t[1],y:C.cy-C.f*t[2]/t[1],d:t[1]}},m=q=>[(q[0].x+q[1].x)/2,(q[0].y+q[1].y)/2,(q[0].z+q[1].z)/2],e=q=>[q[0].x,q[0].y,q[0].z],g=O.right?'R':'L',b=O.right?'L':'R';
+ return[pr('g',...m(W.glove)),pr('b',...m(W.blocker)),pr('ge',...e(W['arm'+g])),pr('be',...e(W['arm'+b]))].filter(Boolean)};
+let hd=null;const vw=$('view'),vp=e=>{const q=vw.getBoundingClientRect();return[e.clientX-q.left,e.clientY-q.top]};
+const grab=(x,y)=>{let b=null,m=30;for(const g of grips()){const d=hypot(g.x-x,g.y-y);if(d<m){m=d;b=g}}return b};
+vw.addEventListener('touchstart',e=>{if(grab(...vp(e.touches[0])))e.preventDefault()},{passive:false});
+vw.addEventListener('pointerdown',e=>{const[x,y]=vp(e),g=grab(x,y);if(!g)return;vw.setPointerCapture(e.pointerId);snap();quiet();hd={...g,px:x,py:y,h:{...O.hands},C:{...S.C}}});
+vw.addEventListener('pointermove',e=>{if(!hd)return;const[x,y]=vp(e),C=hd.C,k=K(),dx=(x-hd.px)/C.f*hd.d/k,dy=-(y-hd.py)/C.f*hd.d/k,h={...hd.h};
+ if(hd.n.length===1){const side=(hd.n==='g')!==O.right?-1:1,facing=C.c*cos(S.G.a)+C.s*sin(S.G.a);h[hd.n+'x']=cl((h[hd.n+'x']||0)+dx*side*(facing<0?-1:1),-.8,.6);h[hd.n+'z']=cl((h[hd.n+'z']||0)+dy,-1,1)}
+ else{const arm='arm'+((hd.n==='ge')!==O.right?'L':'R');let best=1e9,v=0;for(let q=-45;q<=65;q+=5){const t=world({a:shape(S.st,false,0,{...h,[hd.n]:q})[arm]},S.G,k).a[0],p=tc(C,t.x,t.y,t.z),d=hypot(C.cx+C.f*p[0]/p[1]-x,C.cy-C.f*p[2]/p[1]-y);if(d<best){best=d;v=q}}h[hd.n]=v}
+ setHands(h)});
+const hUp=()=>{hd=null};vw.addEventListener('pointerup',hUp);vw.addEventListener('pointercancel',hUp);
+$('view').addEventListener('click',e=>{if(S.place||O.mode!=='lab'||eyeNow()!=='puck'||!S.cov||!S.C)return;const r=$('view').getBoundingClientRect(),u=(e.clientX-r.left-S.C.cx)/S.C.f,v=-(e.clientY-r.top-S.C.cy)/S.C.f,C=S.C;
  // line from the puck through the tapped point, to the goal line
  const dx=C.s+C.c*u,dy=C.c-C.s*u;if(dy>=0)return;const k=-C.y/dy,x=C.x+dx*k,z=C.z+v*k;if(abs(x)<3&&z<4&&z>-.3)labShot({x:cl(x,-2.88,2.88),z:cl(z,.12,3.88)});else $('labmsg').textContent='That one misses the net. Tap inside the posts.'});
 
@@ -596,7 +657,7 @@ const POSTS=[
  ['Wraparound','93.9%','saved, but about 1 save in 11 led to a second shot','Lean RVH. The first shot is low, and you need to be ready for the next one.',{x:-6,y:1.3}]];
 $('posts').innerHTML=POSTS.map((p,i)=>`<article><h3>${p[0]}</h3><div class="big"><b>${p[1]}</b><span>${p[2]}</span></div><p>${p[3]}</p><div class="duo">${['rvh','vh'].map(j=>`<figure><canvas id="po${i}${j}" role="img" aria-label="${j.toUpperCase()} seen from the puck"></canvas><figcaption><b>${j.toUpperCase()}</b><br><span id="pq${i}${j}"></span></figcaption></figure>`).join('')}</div></article>`).join('')+`<article><h3>Did switching to RVH help?</h3><p>By most accounts, RVH replaced VH as the NHL standard around 2012 to 2014. If RVH were clearly better, bad-angle saves should have gone up. They stayed about level, and wraparound saves dipped. Shooters, sticks and scoring changed too, so this can’t pin it on the stance.</p><div class="era">${[['Dead-angle shots',95.1,95.3],['Wraparounds',95.1,93.4]].map(q=>`<p><b>${q[0]}</b></p>${[['2010 to 2013',q[1]],['2014 to 2023',q[2]]].map(z=>`<div class="er"><span>${z[0]}</span><i><u style="width:${(z[1]-85)/15*100}%"></u></i><b>${z[1]}%</b></div>`).join('')}`).join('')}<p class="small">Bars start at 85%.</p></div></article>`;
 function postPics(){POSTS.forEach((p,i)=>['rvh','vh'].forEach(st=>{const P=p[4],[I,w]=onSpot(P,st),cov=coverage(P,w,shotOpts(P,I,null,false,75)),[c,cw,ch]=setup($('po'+i+st));if(!cw)return;drawPuckEye(c,cw,ch,{P,W:w,cov,mini:true});$('pq'+i+st).textContent=cov.b+'% blocked'}))}
-function pairs(){postPics();PAIRS.forEach((p,i)=>[3,4].forEach(j=>{const q=p[j][0](ideal(p[2])),w=world(shape('set',!!q.mv,0),q.G,K()),o={fps:75*1.467,react:.11,slow:q.mv?.3:1},cov=coverage(p[2],w,o),[c,cw,ch]=setup($('pc'+i+j));if(!cw)return;drawPuckEye(c,cw,ch,{P:p[2],W:w,cov,mini:true});$('pt'+i+j).textContent=cov.b+'% blocked, '+cov.o+'% open'}))}
+function pairs(){postPics();PAIRS.forEach((p,i)=>[3,4].forEach(j=>{const q=p[j][0](ideal(p[2])),w=world(shape('set',!!q.mv,0,NOH),q.G,K()),o={fps:75*1.467,react:.11,slow:q.mv?.3:1},cov=coverage(p[2],w,o),[c,cw,ch]=setup($('pc'+i+j));if(!cw)return;drawPuckEye(c,cw,ch,{P:p[2],W:w,cov,mini:true});$('pt'+i+j).textContent=cov.b+'% blocked, '+cov.o+'% open'}))}
 
 /* ---------- loop ---------- */
 let last=performance.now();
@@ -608,7 +669,8 @@ function frame(now){const dt=min(.05,(now-last)/1000);last=now;
  if(S.V&&S.VT&&!drag){for(const k of['s','cx','cy']){const d=S.VT[k]-S.V[k];if(abs(d)>.01){S.V[k]+=d*.16;dirty=true}else S.V[k]=S.VT[k]}}
  if(dirty){dirty=false;W=bodyNow();
   if(O.mode==='live'&&(L.ph==='flight'||L.ph==='result'))S.cov=S.frozen;else if(!anim)S.cov=coverage(S.P,W,shotOpts(S.P,S.G,S.screen,S.moving));
-  drawRink(W);const e=eyeNow(),[c,w,h]=setup($('view'));if(w){if(e==='puck')S.C=drawPuckEye(c,w,h,{P:S.P,W,cov:S.cov,shots:S.shots,fly:S.fly,flyBack:S.flyBack,screen:S.screen});else drawGoalieEye(c,w,h)}
+  drawRink(W);const e=eyeNow(),[c,w,h]=setup($('view'));if(w){if(e==='puck')S.C=drawPuckEye(c,w,h,{P:S.P,W,cov:S.cov,shots:S.shots,fly:S.fly,flyBack:S.flyBack,screen:S.screen,hold:hd&&hd.C});else drawGoalieEye(c,w,h)}
+  for(const g of e==='puck'?grips():[]){c.beginPath();c.arc(g.x,g.y,g.n.length>1?8:11,0,7);c.fillStyle='#ffc82e';c.fill();c.lineWidth=2.5;c.strokeStyle='#101820';c.stroke()}
   caption(e);showCov();if(O.mode==='lab')labPanel()}
  requestAnimationFrame(frame)}
 const ro=new ResizeObserver(()=>{refit(undefined,true);pairs()});

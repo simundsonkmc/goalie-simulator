@@ -9,12 +9,18 @@ A free ice hockey goaltending simulator that runs in any phone or computer brows
 ## What you can do
 
 - **Position lab:** place the puck and yourself anywhere, get live coaching on angle and depth, and take shots. Stances are set, butterfly, RVH and VH.
+- **Shooter:** choose a left or right shot and a close, normal or far release. The shooter's body stays put and the puck moves, so you can see how much the angle changes.
+- **Your hands:** press "Place my hands", then drag your glove, blocker and elbows in the picture or use the sliders. Coverage updates as you go, and your hand position carries into drills and live shots.
 - **Drills:** ten scored drills, including breakaway, 2-on-1, cross-ice one-timer, behind the net and RVH or VH.
-- **Live shots:** plays develop in real time. Get to the shot line early and be still at the release. Drop into the butterfly with B, Space, the on-screen button or a second finger on the ice, or let the goalie drop on low shots.
+- **Live shots:** plays develop in real time. Get to the shot line early and be still at the release. Drop into the butterfly with B, Space, the on-screen button or a second finger on the ice, or let the goalie drop on low shots. Shooters can pull the puck in or push it out just before they shoot.
 
 In the puck's view, red is open net and yellow is net you can reach in time.
 
 ## Screenshots
+
+**Shooter and hands:** a right shot with a far release, and the glove, blocker and elbows ready to drag.
+
+![The position lab with the hand controls open and yellow dots on the glove, blocker and elbows](images/shooter-and-hands.png)
 
 **Drills:** place yourself, then check your spot against the best one.
 
@@ -67,6 +73,8 @@ These articles were used through search excerpts, not read in full, so check the
 
 - Your settings and scores stay in your own browser.
 - The rink and net use NHL dimensions. Reach and reaction time are simplified estimates, so use the scores to compare positions, not to predict a save percentage.
+- How far the puck sits from the shooter's body in each release, and the goalie's arm lengths, are also estimates made for this project. They don't come from a published source.
+- Hand position applies in the set stance and butterfly. RVH and VH use fixed hands.
 - Coaches differ on depth and post play. If yours teaches it another way, go with your coach.
 
 ## Running it yourself
