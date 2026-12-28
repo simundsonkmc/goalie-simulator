@@ -10,6 +10,7 @@ A free ice hockey goaltending simulator that runs in any phone or computer brows
 
 - **Position lab:** place the puck and yourself anywhere, get live coaching on angle and depth, and take shots. Stances are set, butterfly, RVH and VH.
 - **Shooter:** choose a left or right shot and a close, normal or far release. The shooter's body stays put and the puck moves, so you can see how much the angle changes.
+- **Passes:** turn on "Pass option" and press "Send the pass" to move the puck across while you stay put, so you can see what the pass opens up. Press it again to send it back.
 - **Your hands:** press "Place my hands", then drag your glove, blocker and elbows in the picture or use the sliders. Coverage updates as you go, and your hand position carries into drills and live shots.
 - **Drills:** ten scored drills, including breakaway, 2-on-1, cross-ice one-timer, behind the net and RVH or VH.
 - **Live shots:** plays develop in real time. Get to the shot line early and be still at the release. Drop into the butterfly with B, Space, the on-screen button or a second finger on the ice, or let the goalie drop on low shots. Shooters can pull the puck in or push it out just before they shoot.
